@@ -1,7 +1,8 @@
 {
-  "name": "올인원 날짜 & 띠 계산기",
+  "id": "/date/",
+  "name": "올인원 날짜 계산기",
   "short_name": "날짜계산기",
-  "description": "양·음력 변환, D-Day, 만 나이, 전역일 계산을 한 번에! 날짜 계산기 어플입니다.",
+  "description": "양·음력 변환, D-Day, 만 나이, 기념일 저장, 음력 생일 환산, 공휴일, 캘린더(.ics) 내보내기",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
@@ -9,6 +10,20 @@
   "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#00b074",
+  "shortcuts": [
+    {
+      "name": "양력 ↔ 음력 변환",
+      "short_name": "음력 변환",
+      "url": "./#solar",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "기념일 · D-Day",
+      "short_name": "기념일",
+      "url": "./#anni",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "icon-192.png",
@@ -30,13 +45,7 @@
     },
     {
       "src": "icon.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "icon.svg",
-      "sizes": "512x512",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }

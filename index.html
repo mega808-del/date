@@ -2,1173 +2,2042 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#10b981" />
-<meta name="description" content="올인원 날짜 &amp; 띠 계산기 — 양·음력 변환, D-Day, 만 나이, 띠 대조표, 전역일" />
-<title>올인원 날짜 & 띠 계산기</title>
-<!-- PWA: Web App Manifest (외부 manifest.json — Android Chrome/삼성 인터넷 설치 인식 필수) & iOS 홈화면 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#00b074" />
+<meta name="color-scheme" content="light" />
+<meta name="description" content="올인원 날짜 계산기 — 양·음력 변환, D-Day, 만 나이, 기념일 저장, 음력 생일 환산, 공휴일 표시, 캘린더(.ics) 내보내기, 전역일" />
+<title>올인원 날짜 계산기</title>
+<link rel="icon" href="icon-192.png" sizes="192x192" />
 <link rel="manifest" href="manifest.json" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="날짜계산기" />
-<link rel="apple-touch-icon" href="icon.svg" />
-<!-- Tailwind CSS (CDN) -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="올인원 날짜 계산기" />
+<meta property="og:description" content="양·음력 변환 · D-Day · 만 나이 · 기념일 저장 · 음력 생일 환산 · 공휴일" />
+<meta property="og:url" content="https://mega808-del.github.io/date/" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" />
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
 tailwind.config = {
-theme: {
-extend: {
-fontFamily: {
-sans: [
-'"Pretendard Variable"', 'Pretendard', '-apple-system', 'BlinkMacSystemFont',
-'"Apple SD Gothic Neo"', '"Noto Sans KR"', '"Malgun Gothic"', '"Segoe UI"',
-'system-ui', 'sans-serif'
-]
-}
-}
-}
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: [
+          '"Pretendard Variable"', 'Pretendard', '-apple-system', 'BlinkMacSystemFont',
+          '"Apple SD Gothic Neo"', '"Noto Sans KR"', '"Malgun Gothic"', '"Segoe UI"',
+          'system-ui', 'sans-serif'
+        ]
+      }
+    }
+  }
 };
 </script>
-<!-- Lucide Icons (CDN) -->
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
-<!-- lunar-javascript (CDN, 전역 Solar/Lunar 노출) -->
 <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.1/lunar.js"></script>
 <style>
-/* Soft entrance */
-@keyframes fade-up {
-from { opacity: 0; transform: translateY(8px); }
-to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-up { animation: fade-up 0.35s ease-out both; }
-/* Subtle scrollbar (table area) */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .animate-fade-up { animation: fade-up 0.3s ease-out both; }
+  @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  #toast { animation: toast-in 0.2s ease-out both; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  /* 탭 라벨은 360px에서도 한 줄로 유지 */
+  .tab-btn { white-space: nowrap; }
+  .num-nowrap { white-space: nowrap; }
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 </style>
 </head>
 <body class="bg-slate-100 font-sans text-slate-900 antialiased">
 <div class="min-h-screen bg-gradient-to-b from-slate-100 via-slate-50 to-emerald-50/50">
 <div class="mx-auto max-w-[640px] px-4 pb-20">
-<!-- ===== 헤더 ===== -->
-<header class="relative pt-8 pb-5 text-center">
-<!-- ===== 우측 상단: 앱 설치 버튼 ===== -->
-<div class="absolute right-4 top-3 z-10 flex items-center gap-2">
-<button type="button" id="install-app-btn" aria-label="앱 설치" title="앱 설치" class="flex items-center gap-1.5 rounded-full bg-[#00b074] px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-emerald-600/30 transition-all duration-200 hover:bg-[#009a63] hover:shadow-lg active:scale-95">
-<i data-lucide="download" class="w-4 h-4"></i><span class="hidden min-[480px]:inline">앱 설치</span>
-</button>
+
+  <!-- ===== 헤더 ===== -->
+  <header class="relative pt-8 pb-5 text-center">
+    <div class="absolute right-0 top-3 z-10 flex items-center gap-2">
+      <button type="button" id="install-app-btn" aria-label="앱 설치" title="앱 설치"
+        class="flex items-center gap-1.5 rounded-full bg-[#00b074] px-3.5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/30 transition-all duration-200 hover:bg-[#009a63] active:scale-95">
+        <i data-lucide="download" class="w-4 h-4"></i><span>설치</span>
+      </button>
+    </div>
+    <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xl shadow-emerald-500/40">
+      <i data-lucide="calendar-heart" class="w-7 h-7"></i>
+    </div>
+    <h1 class="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">올인원 날짜 계산기</h1>
+    <p class="mt-1.5 text-base font-semibold text-slate-700">양·음력 · D-Day · 만 나이 · 기념일 · 전역일</p>
+    <div class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/80 px-3 py-1.5 text-sm font-bold text-emerald-800 shadow-sm">
+      <i data-lucide="sparkles" class="w-4 h-4"></i>
+      <span id="today-chip"></span>
+    </div>
+  </header>
+
+  <!-- ===== 탭 바 ===== -->
+  <nav role="tablist" aria-label="기능 선택" class="sticky top-2 z-20 rounded-2xl border border-white/60 bg-white/95 p-1 shadow-lg shadow-slate-200/60 backdrop-blur">
+    <div class="grid grid-cols-5 gap-0.5">
+      <button type="button" role="tab" id="tab-solar" data-tab="solar" aria-controls="panel-solar" class="tab-btn">
+        <i data-lucide="sun" class="w-[18px] h-[18px]"></i>
+        <span class="text-[13.5px] font-bold leading-none">양/음력</span>
+      </button>
+      <button type="button" role="tab" id="tab-dday" data-tab="dday" aria-controls="panel-dday" class="tab-btn">
+        <i data-lucide="calendar-days" class="w-[18px] h-[18px]"></i>
+        <span class="text-[13.5px] font-bold leading-none">날짜</span>
+      </button>
+      <button type="button" role="tab" id="tab-age" data-tab="age" aria-controls="panel-age" class="tab-btn">
+        <i data-lucide="cake" class="w-[18px] h-[18px]"></i>
+        <span class="text-[13.5px] font-bold leading-none">나이</span>
+      </button>
+      <button type="button" role="tab" id="tab-anni" data-tab="anni" aria-controls="panel-anni" class="tab-btn">
+        <i data-lucide="heart" class="w-[18px] h-[18px]"></i>
+        <span class="text-[13.5px] font-bold leading-none">기념일</span>
+      </button>
+      <button type="button" role="tab" id="tab-mil" data-tab="mil" aria-controls="panel-mil" class="tab-btn">
+        <i data-lucide="shield-check" class="w-[18px] h-[18px]"></i>
+        <span class="text-[13.5px] font-bold leading-none">전역</span>
+      </button>
+    </div>
+  </nav>
+
+  <main>
+  <form autocomplete="off" onsubmit="return false">
+
+    <!-- ===== 탭 1: 양력/음력 변환 ===== -->
+    <section id="panel-solar" class="tab-panel mt-5 hidden" role="tabpanel" aria-labelledby="tab-solar">
+      <div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+          <i data-lucide="sun" class="w-[18px] h-[18px] text-emerald-500"></i>양력 ↔ 음력 변환
+        </h2>
+        <div class="grid gap-1 rounded-xl bg-slate-100 p-1" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="tablist" aria-label="변환 방향">
+          <button type="button" role="tab" data-seg="sl-mode" data-value="solar2lunar">양력 → 음력</button>
+          <button type="button" role="tab" data-seg="sl-mode" data-value="lunar2solar">음력 → 양력</button>
+        </div>
+        <label for="sl-date" class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">날짜 선택</label>
+        <div class="flex gap-2">
+          <div class="relative min-w-0 flex-1">
+            <input id="sl-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+            <button type="button" data-reset-for="sl-date" aria-label="입력 지우기" title="지우기"
+              class="absolute right-[42px] top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-date-trigger="sl-date" aria-label="달력에서 날짜 선택" title="달력 열기"
+              class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+              <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+            </button>
+          </div>
+          <button type="button" id="sl-today"
+            class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-base font-bold text-emerald-700 transition-all duration-200 hover:bg-emerald-100 active:scale-95">오늘</button>
+        </div>
+        <label id="sl-leap-wrap" for="sl-leap"
+          class="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 transition hover:border-amber-300 hover:bg-amber-50/60"
+          style="display:none">
+          <input id="sl-leap" type="checkbox" class="h-4 w-4 accent-amber-500" />
+          <span class="text-base font-semibold text-slate-900">윤달 (음력)</span>
+          <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-800">윤달 변환</span>
+        </label>
+        <p id="sl-mode-hint" class="mt-2 text-sm font-medium text-slate-600"></p>
+        <div id="sl-result"></div>
+      </div>
+      <p class="mt-4 flex items-start gap-1.5 px-1 text-sm leading-relaxed text-slate-600">
+        <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        음력은 29~30일로 구성되며, 윤달은 그해에 윤달이 있을 때만 고를 수 있어요. (lunar-javascript 기반)
+      </p>
+    </section>
+
+    <!-- ===== 탭 2: 날짜 / D-Day ===== -->
+    <section id="panel-dday" class="tab-panel mt-5 hidden" role="tabpanel" aria-labelledby="tab-dday">
+      <div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+          <i data-lucide="calendar-days" class="w-[18px] h-[18px] text-emerald-500"></i>날짜 / D-Day 계산
+        </h2>
+        <div class="grid gap-1 rounded-xl bg-slate-100 p-1" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="tablist" aria-label="계산 방식">
+          <button type="button" role="tab" data-seg="dd-mode" data-value="add">날짜 더하기</button>
+          <button type="button" role="tab" data-seg="dd-mode" data-value="dday">D-Day 계산</button>
+        </div>
+
+        <div id="dd-add">
+          <div class="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="dd-base" class="mb-1.5 block text-base font-semibold text-slate-700">기준 날짜</label>
+              <div class="relative">
+                <input id="dd-base" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+                <button type="button" data-reset-for="dd-base" aria-label="입력 지우기" title="지우기"
+                  class="absolute right-[42px] top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-date-trigger="dd-base" aria-label="달력에서 날짜 선택" title="달력 열기"
+                  class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+                  <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label for="dd-days" class="mb-1.5 block text-base font-semibold text-slate-700">더할 일수</label>
+              <input id="dd-days" type="number" inputmode="numeric" autocomplete="off" spellcheck="false"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" data-days="30" class="dd-chip">+30일</button>
+            <button type="button" data-days="100" class="dd-chip">+100일</button>
+            <button type="button" data-days="365" class="dd-chip">+365일</button>
+            <button type="button" data-days="1000" class="dd-chip">+1000일</button>
+            <button type="button" data-days="-30" class="dd-chip">-30일</button>
+          </div>
+          <div id="dd-add-result"></div>
+        </div>
+
+        <div id="dd-dday" class="hidden">
+          <label for="dd-target" class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">목표 날짜 (기념일)</label>
+          <div class="relative">
+            <input id="dd-target" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+            <button type="button" data-reset-for="dd-target" aria-label="입력 지우기" title="지우기"
+              class="absolute right-[42px] top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <button type="button" data-date-trigger="dd-target" aria-label="달력에서 날짜 선택" title="달력 열기"
+              class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+              <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+            </button>
+          </div>
+          <div id="dd-dday-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 탭 3: 만 나이 / 띠 ===== -->
+    <section id="panel-age" class="tab-panel mt-5 hidden" role="tabpanel" aria-labelledby="tab-age">
+      <div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+          <i data-lucide="cake" class="w-[18px] h-[18px] text-emerald-500"></i>만 나이 &amp; 띠
+        </h2>
+        <label for="age-birth" class="mb-1.5 block text-base font-semibold text-slate-700">생년월일</label>
+        <div class="relative">
+          <input id="age-birth" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+          <button type="button" data-reset-for="age-birth" aria-label="입력 지우기" title="지우기"
+            class="absolute right-[42px] top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-date-trigger="age-birth" aria-label="달력에서 날짜 선택" title="달력 열기"
+            class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+            <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+          </button>
+        </div>
+        <div id="age-result"></div>
+      </div>
+
+      <div class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <h2 class="mb-1 flex items-center gap-2 text-lg font-bold text-slate-900">
+          <i data-lucide="table" class="w-[18px] h-[18px] text-emerald-500"></i>년생으로 띠 · 나이 찾기
+        </h2>
+        <p class="mb-3 text-sm font-medium text-slate-600">띠를 고르거나 태어난 해(4자리)를 입력해 보세요.</p>
+        <div id="zz-grid" class="grid grid-cols-4 gap-2"></div>
+        <div class="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100">
+          <i data-lucide="search" class="w-4 h-4 shrink-0 text-slate-500"></i>
+          <input id="zz-query" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="년생 검색"
+            class="w-full bg-transparent py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-400" />
+        </div>
+        <div id="zz-live"></div>
+        <div id="zz-summary"></div>
+        <div id="zz-table"></div>
+        <p class="mt-4 flex items-start gap-1.5 text-sm leading-relaxed text-slate-600">
+          <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+          <span id="zz-note"></span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ===== 탭 4: 기념일 ===== -->
+    <section id="panel-anni" class="tab-panel mt-5 hidden" role="tabpanel" aria-labelledby="tab-anni">
+      <div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <div class="mb-1 flex items-center justify-between gap-2">
+          <h2 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <i data-lucide="heart" class="w-[18px] h-[18px] text-emerald-500"></i>기념일 · D-Day
+          </h2>
+          <span id="anni-count" class="rounded-full bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700"></span>
+        </div>
+        <p class="mb-4 break-keep text-sm font-medium text-slate-600">생일·결혼기념일을 저장하면 가까운 날짜부터 D-Day로 보여드려요. 음력 생일은 해마다 양력 날짜로 자동 환산합니다.</p>
+        <div id="anni-list"></div>
+        <button type="button" id="anni-add-btn"
+          class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-base font-bold text-white shadow-md shadow-emerald-600/25 transition active:scale-95 hover:bg-emerald-700">
+          <i data-lucide="plus" class="w-5 h-5"></i>기념일 추가
+        </button>
+        <button type="button" id="anni-export"
+          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-700 transition active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+          <i data-lucide="calendar-plus" class="w-5 h-5"></i>전체 캘린더(.ics)로 내보내기
+        </button>
+      </div>
+
+      <div id="anni-form-card" class="mt-4 hidden scroll-mt-24 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+        <h3 id="anni-form-title" class="mb-4 text-lg font-bold text-slate-900">기념일 추가</h3>
+        <label for="an-title" class="mb-1.5 block text-base font-semibold text-slate-700">이름</label>
+        <input id="an-title" type="text" maxlength="40" autocomplete="off" placeholder="예: 엄마 생신, 결혼기념일"
+          class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+
+        <div class="mt-4 grid gap-1 rounded-xl bg-slate-100 p-1" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="tablist" aria-label="양력 음력 선택">
+          <button type="button" role="tab" data-seg="an-cal" data-value="solar">양력</button>
+          <button type="button" role="tab" data-seg="an-cal" data-value="lunar">음력</button>
+        </div>
+
+        <label for="an-date" class="mb-1.5 mt-4 block text-base font-semibold text-slate-700">날짜</label>
+        <div class="relative">
+          <input id="an-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-11 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+          <button type="button" data-date-trigger="an-date" aria-label="달력에서 날짜 선택" title="달력 열기"
+            class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+            <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+          </button>
+        </div>
+
+        <label id="an-leap-wrap" for="an-leap" class="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3" style="display:none">
+          <input id="an-leap" type="checkbox" class="h-4 w-4 accent-amber-500" />
+          <span class="text-base font-semibold text-slate-900">윤달 (음력)</span>
+        </label>
+
+        <label class="mt-3 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <input id="an-repeat" type="checkbox" checked class="h-4 w-4 accent-emerald-600" />
+          <span class="text-base font-semibold text-slate-900">매년 반복 (생일·기념일)</span>
+        </label>
+
+        <div id="an-preview" class="mt-3"></div>
+
+        <div class="mt-4 flex gap-2">
+          <button type="button" id="an-save"
+            class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-base font-bold text-white shadow-md shadow-emerald-600/25 transition active:scale-95 hover:bg-emerald-700">
+            <i data-lucide="check" class="w-5 h-5"></i><span id="an-save-label">저장</span>
+          </button>
+          <button type="button" id="an-cancel"
+            class="shrink-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-700 transition active:scale-95 hover:bg-slate-50">취소</button>
+        </div>
+      </div>
+
+      <p class="mt-4 flex items-start gap-1.5 px-1 text-sm leading-relaxed text-slate-600">
+        <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        기념일은 이 기기 브라우저에만 저장됩니다(서버 없음). 저장한 기념일을 .ics 파일로 내려받아 삼성 캘린더·구글 캘린더에 넣으면 알림까지 받을 수 있어요.
+      </p>
+    </section>
+
+    <!-- ===== 탭 5: 전역일 ===== -->
+    <section id="panel-mil" class="tab-panel mt-5 hidden" role="tabpanel" aria-labelledby="tab-mil">
+      <div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
+          <i data-lucide="flag" class="w-[18px] h-[18px] text-emerald-500"></i>전역일 계산기
+        </h2>
+        <label for="mil-date" class="mb-1.5 block text-base font-semibold text-slate-700">입대일</label>
+        <div class="relative">
+          <input id="mil-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
+          <button type="button" data-reset-for="mil-date" aria-label="입력 지우기" title="지우기"
+            class="absolute right-[42px] top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-date-trigger="mil-date" aria-label="달력에서 날짜 선택" title="달력 열기"
+            class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
+            <i data-lucide="calendar" class="w-[18px] h-[18px]"></i>
+          </button>
+        </div>
+        <label class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">군별 선택</label>
+        <div id="mil-grid" class="grid grid-cols-3 gap-2"></div>
+        <div id="mil-result"></div>
+      </div>
+      <p class="mt-4 flex items-start gap-1.5 px-1 text-sm leading-relaxed text-slate-600">
+        <i data-lucide="info" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        전역일 = 입대일 + 복무기간 − 1일 (입대일을 복무 1일째로 계산). 월말 입대는 부대 안내와 하루 차이날 수 있어요.
+      </p>
+    </section>
+
+  </form>
+  </main>
+
+  <footer class="mt-10 break-keep text-center text-sm leading-relaxed text-slate-600">
+    <p>lunar-javascript 기반 음력 변환 · 모든 계산은 브라우저에서 처리됩니다</p>
+    <p class="mt-0.5">공휴일은 음력 명절을 자동 계산한 값이라 실제와 다를 수 있습니다</p>
+    <p class="mt-2 text-[#666666]">Created by Seong Hyo</p>
+  </footer>
 </div>
-<div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xl shadow-emerald-500/40">
-<i data-lucide="calendar-heart" class="w-7 h-7"></i>
 </div>
-<h1 class="text-3xl font-black tracking-tight text-slate-900">올인원 날짜 &amp; 띠 계산기</h1>
-<p class="mt-1.5 text-base font-medium text-slate-700">양·음력 변환 · D-Day · 만 나이 · 띠 대조표 · 전역일</p>
-<div class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-sm font-bold text-emerald-700 shadow-sm">
-<i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-<span id="today-chip"></span>
-</div>
-</header>
-<!-- ===== 탭 바 ===== -->
-<nav role="tablist" aria-label="기능 선택" class="sticky top-3 z-20 rounded-2xl border border-white/60 bg-white/90 p-1.5 shadow-lg shadow-slate-200/60 backdrop-blur">
-<div class="grid grid-cols-5 gap-1">
-<button type="button" role="tab" data-tab="solar" class="tab-btn">
-<i data-lucide="sun" class="w-[18px] h-[18px]"></i>
-<span class="text-sm font-bold leading-none">양/음력</span>
-</button>
-<button type="button" role="tab" data-tab="dday" class="tab-btn">
-<i data-lucide="calendar-days" class="w-[18px] h-[18px]"></i>
-<span class="text-sm font-bold leading-none">날짜 계산</span>
-</button>
-<button type="button" role="tab" data-tab="age" class="tab-btn">
-<i data-lucide="cake" class="w-[18px] h-[18px]"></i>
-<span class="text-sm font-bold leading-none">만 나이/띠</span>
-</button>
-<button type="button" role="tab" data-tab="zodiac" class="tab-btn">
-<i data-lucide="table" class="w-[18px] h-[18px]"></i>
-<span class="text-sm font-bold leading-none">띠 대조표</span>
-</button>
-<button type="button" role="tab" data-tab="military" class="tab-btn">
-<i data-lucide="shield-check" class="w-[18px] h-[18px]"></i>
-<span class="text-sm font-bold leading-none">전역일</span>
-</button>
-</div>
-</nav>
-<main>
-<form autocomplete="off" onsubmit="return false">
-<!-- ===== 탭 1: 양력/음력 변환 ===== -->
-<section id="panel-solar" class="tab-panel mt-5 hidden">
-<div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
-<h2 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
-<i data-lucide="sun" class="w-[17px] h-[17px] text-emerald-500"></i>양력 / 음력 변환
-</h2>
-<div class="grid gap-1 rounded-xl bg-slate-100 p-1" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-<button type="button" role="tab" data-seg="sl-mode" data-value="solar2lunar">
-<i data-lucide="sun" class="w-4 h-4"></i>양력 → 음력
-</button>
-<button type="button" role="tab" data-seg="sl-mode" data-value="lunar2solar">
-<i data-lucide="moon" class="w-4 h-4"></i>음력 → 양력
-</button>
-</div>
-<label class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">날짜 선택</label>
-<div class="flex gap-2">
-<div class="relative min-w-0 flex-1">
-<input id="sl-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-<button type="button" data-reset-for="sl-date" aria-label="입력 지우기" title="지우기"
-class="absolute right-[42px] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
-<i data-lucide="x" class="w-4 h-4"></i>
-</button>
-<button type="button" data-date-trigger="sl-date" aria-label="달력에서 날짜 선택" title="달력 열기"
-class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
-<i data-lucide="calendar" class="w-[17px] h-[17px]"></i>
-</button>
-</div>
-<button type="button" id="sl-today"
-class="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-4 text-base font-bold text-emerald-600 transition-all duration-200 hover:bg-emerald-100 active:scale-95">오늘</button>
-</div>
-<label id="sl-leap-wrap"
-class="mt-4 flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 transition hover:border-amber-300 hover:bg-amber-50/60"
-style="display:none">
-<input id="sl-leap" type="checkbox" class="h-4 w-4 accent-amber-500" />
-<span class="text-base font-semibold text-slate-900">윤달 (음력)</span>
-<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-sm font-bold text-amber-700">윤달 변환</span>
-</label>
-<div id="sl-result"></div>
-<p class="mt-4 flex items-start gap-1.5 text-sm leading-relaxed text-slate-500">
-<i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
-음력은 29~30일로 구성되며, 윤달이 있는 해에만 윤달 변환이 가능합니다. (lunar-javascript 기반)
-</p>
-</div>
-</section>
-<!-- ===== 탭 2: 날짜 / D-Day ===== -->
-<section id="panel-dday" class="tab-panel mt-5 hidden">
-<div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
-<h2 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
-<i data-lucide="calendar-days" class="w-[17px] h-[17px] text-emerald-500"></i>날짜 / D-Day 계산
-</h2>
-<div class="grid gap-1 rounded-xl bg-slate-100 p-1" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-<button type="button" role="tab" data-seg="dd-mode" data-value="add">
-<i data-lucide="calendar-plus" class="w-4 h-4"></i>날짜 더하기
-</button>
-<button type="button" role="tab" data-seg="dd-mode" data-value="dday">
-<i data-lucide="timer" class="w-4 h-4"></i>D-Day 계산
-</button>
-</div>
-<div id="dd-add">
-<div class="mt-5 grid gap-4 sm:grid-cols-2">
-<div>
-<label class="mb-1.5 block text-base font-semibold text-slate-700">기준 날짜</label>
-<div class="relative">
-<input id="dd-base" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-<button type="button" data-reset-for="dd-base" aria-label="입력 지우기" title="지우기"
-class="absolute right-[42px] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
-<i data-lucide="x" class="w-4 h-4"></i>
-</button>
-<button type="button" data-date-trigger="dd-base" aria-label="달력에서 날짜 선택" title="달력 열기"
-class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
-<i data-lucide="calendar" class="w-[17px] h-[17px]"></i>
-</button>
-</div>
-</div>
-<div>
-<label class="mb-1.5 block text-base font-semibold text-slate-700">더할 일수</label>
-<input id="dd-days" type="number" autocomplete="off" spellcheck="false" inputmode="numeric"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base font-semibold text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-</div>
-</div>
-<div class="mt-3 flex flex-wrap gap-2">
-<button type="button" data-days="30" class="dd-chip">+30일</button>
-<button type="button" data-days="100" class="dd-chip">+100일</button>
-<button type="button" data-days="365" class="dd-chip">+365일</button>
-<button type="button" data-days="1000" class="dd-chip">+1000일</button>
-<button type="button" data-days="-30" class="dd-chip">-30일</button>
-</div>
-<div id="dd-add-result"></div>
-</div>
-<div id="dd-dday" class="hidden">
-<label class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">목표 날짜 (기념일)</label>
-<div class="relative">
-<input id="dd-target" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-<button type="button" data-reset-for="dd-target" aria-label="입력 지우기" title="지우기"
-class="absolute right-[42px] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
-<i data-lucide="x" class="w-4 h-4"></i>
-</button>
-<button type="button" data-date-trigger="dd-target" aria-label="달력에서 날짜 선택" title="달력 열기"
-class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
-<i data-lucide="calendar" class="w-[17px] h-[17px]"></i>
-</button>
-</div>
-<div id="dd-dday-result"></div>
-</div>
-</div>
-</section>
-<!-- ===== 탭 3: 만 나이 / 띠 ===== -->
-<section id="panel-age" class="tab-panel mt-5 hidden">
-<div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
-<h2 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
-<i data-lucide="cake" class="w-[17px] h-[17px] text-emerald-500"></i>만 나이 &amp; 띠 정보
-</h2>
-<label class="mb-1.5 block text-base font-semibold text-slate-700">생년월일</label>
-<div class="relative">
-<input id="age-birth" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-<button type="button" data-reset-for="age-birth" aria-label="입력 지우기" title="지우기"
-class="absolute right-[42px] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
-<i data-lucide="x" class="w-4 h-4"></i>
-</button>
-<button type="button" data-date-trigger="age-birth" aria-label="달력에서 날짜 선택" title="달력 열기"
-class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
-<i data-lucide="calendar" class="w-[17px] h-[17px]"></i>
-</button>
-</div>
-<div id="age-result"></div>
-</div>
-</section>
-<!-- ===== 탭 4: 띠별 생년/나이 대조표 ===== -->
-<section id="panel-zodiac" class="tab-panel mt-5 hidden">
-<div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
-<h2 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
-<i data-lucide="table" class="w-[17px] h-[17px] text-emerald-500"></i>띠별 생년 · 나이 대조표
-</h2>
-<div id="zz-grid" class="grid grid-cols-4 gap-2"></div>
-<div class="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus-within:border-emerald-400 focus-within:ring-2 focus-within:ring-emerald-100">
-<i data-lucide="search" class="w-4 h-4 shrink-0 text-slate-500"></i>
-<input id="zz-query" type="text" autocomplete="off" spellcheck="false"
-class="w-full bg-transparent py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-400" />
-</div>
-<div id="zz-live"></div>
-<div id="zz-summary"></div>
-<div id="zz-table"></div>
-<p class="mt-4 flex items-start gap-1.5 text-sm leading-relaxed text-slate-500">
-<i data-lucide="info" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i>
-<span id="zz-note"></span>
-</p>
-</div>
-</section>
-<!-- ===== 탭 5: 전역일 계산기 ===== -->
-<section id="panel-military" class="tab-panel mt-5 hidden">
-<div class="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm">
-<h2 class="mb-4 flex items-center gap-2 text-base font-bold text-slate-900">
-<i data-lucide="flag" class="w-[17px] h-[17px] text-emerald-500"></i>전역일 계산기
-</h2>
-<label class="mb-1.5 block text-base font-semibold text-slate-700">입대일</label>
-<div class="relative">
-<input id="mil-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 1995-05-20"
-class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-20 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100" />
-<button type="button" data-reset-for="mil-date" aria-label="입력 지우기" title="지우기"
-class="absolute right-[42px] top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition-all duration-200 hover:bg-rose-50 hover:text-rose-500 active:scale-90 hidden">
-<i data-lucide="x" class="w-4 h-4"></i>
-</button>
-<button type="button" data-date-trigger="mil-date" aria-label="달력에서 날짜 선택" title="달력 열기"
-class="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 active:scale-90">
-<i data-lucide="calendar" class="w-[17px] h-[17px]"></i>
-</button>
-</div>
-<label class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">군별 선택</label>
-<div id="mil-grid" class="grid grid-cols-3 gap-2"></div>
-<div id="mil-result"></div>
-</div>
-</section>
-</form>
-</main>
-<footer class="mt-10 text-center text-sm leading-relaxed text-slate-500">
-<p>lunar-javascript 기반 음력 변환 · 모든 계산은 브라우저에서 처리됩니다</p>
-<p class="mt-0.5">Made with 💚 for a smarter day</p>
-<p class="mt-2 text-[#666666]">Created by Seong Hyo</p>
-</footer>
-</div>
-</div>
-<!-- ===== PWA: 설치 안내 모달 (iOS / 인앱 브라우저) ===== -->
+
+<!-- ===== PWA: 설치 안내 모달 ===== -->
 <div id="install-modal" role="dialog" aria-modal="true" aria-label="앱 설치 방법" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-<div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
-<div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30">
-<i data-lucide="smartphone" class="w-7 h-7"></i>
+  <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl">
+    <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30">
+      <i data-lucide="smartphone" class="w-7 h-7"></i>
+    </div>
+    <h2 class="text-lg font-extrabold text-slate-900">앱 설치 방법</h2>
+    <p id="install-modal-desc" class="mt-2 text-base leading-relaxed text-slate-700">브라우저 메뉴(⋮ 또는 공유 버튼)에서 '홈 화면에 추가'를 누르면 스마트폰 앱으로 설치할 수 있습니다.</p>
+    <div id="install-modal-ext" class="mt-4 hidden flex-col">
+      <button type="button" id="install-open-browser" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00b074] px-4 py-3.5 text-base font-bold text-white shadow-md shadow-emerald-600/30 transition-all duration-200 hover:bg-[#009a63] active:scale-95">
+        <i data-lucide="external-link" class="w-4 h-4"></i>삼성 인터넷 / Chrome에서 열어 설치하기
+      </button>
+    </div>
+    <button type="button" id="install-modal-close" class="mt-5 w-full rounded-xl bg-[#00b074] py-3 text-base font-bold text-white transition-all duration-200 hover:bg-[#009a63] active:scale-95">확인</button>
+  </div>
 </div>
-<h2 class="text-lg font-extrabold text-slate-900">앱 설치 방법</h2>
-<p id="install-modal-desc" class="mt-2 text-sm leading-relaxed text-slate-600">브라우저 메뉴(⋮ 또는 공유 버튼)에서 '홈 화면에 추가'를 누르면 스마트폰 앱으로 설치할 수 있습니다.</p>
-<div id="install-modal-ext" class="mt-4 hidden flex-col">
-<button type="button" id="install-open-browser" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00b074] px-4 py-3.5 text-base font-bold text-white shadow-md shadow-emerald-600/30 transition-all duration-200 hover:bg-[#009a63] active:scale-95">
-<i data-lucide="external-link" class="w-4 h-4"></i>삼성 인터넷 / Chrome에서 열어 설치하기
-</button>
-</div>
-<button type="button" id="install-modal-close" class="mt-5 w-full rounded-xl bg-[#00b074] py-3 text-base font-bold text-white transition-all duration-200 hover:bg-[#009a63] active:scale-95">확인</button>
-</div>
-</div>
+
+<!-- ===== 토스트 ===== -->
+<div id="toast" role="status" aria-live="polite" class="pointer-events-none fixed bottom-6 left-1/2 z-[60] hidden -translate-x-1/2 rounded-full bg-slate-900/95 px-4 py-2.5 text-base font-bold text-white shadow-xl"></div>
+
 <script>
 'use strict';
 /* ================================================================
-* 날짜 유틸
-* ================================================================ */
+ * 0. 기본 유틸
+ * ================================================================ */
 var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-function parseDate(str) {
-if (!str) return null;
-var parts = str.split('-');
-if (parts.length !== 3) return null;
-var y = +parts[0], m = +parts[1], d = +parts[2];
-if (!y || !m || !d || m < 1 || m > 12 || d < 1) return null;
-var date = new Date(y, m - 1, d);
-if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
-return date;
-}
+function el(id) { return document.getElementById(id); }
 function pad2(n) { return String(n).padStart(2, '0'); }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function parseDate(str) {
+  if (!str) return null;
+  var parts = String(str).split('-');
+  if (parts.length !== 3) return null;
+  var y = +parts[0], m = +parts[1], d = +parts[2];
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1) return null;
+  var date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
+  return date;
+}
+/* 다양한 표기 허용: 2026-1-5, 2026.1.5, 2026/1/5, 20260105, 2026 1 5 */
+function parseFlexible(str) {
+  if (!str) return null;
+  var s = String(str).trim();
+  var m = s.match(/^(\d{4})\s*[-\/.\s]\s*(\d{1,2})\s*[-\/.\s]\s*(\d{1,2})\.?$/);
+  if (m) return parseDate(m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]));
+  var c = s.replace(/\D/g, '');
+  if (c.length === 8) return parseDate(c.slice(0, 4) + '-' + c.slice(4, 6) + '-' + c.slice(6));
+  return null;
+}
+/* 음력 입력: 양력 유효성 검사를 하지 않는다 (음력 2월 30일 허용) */
+function parseLunarYmd(str) {
+  if (!str) return null;
+  var s = String(str).trim();
+  var parts = s.split(/[-\/.\s]+/);
+  if (parts.length !== 3) return null;
+  var y = +parts[0], m = +parts[1], d = +parts[2];
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 30) return null;
+  return { y: y, m: m, d: d };
+}
 function toInputValue(date) { return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()); }
 function today() { var t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); }
 function addDays(date, n) { var r = new Date(date); r.setDate(r.getDate() + n); return r; }
 function addMonthsSafe(date, months) {
-var r = new Date(date.getFullYear(), date.getMonth(), 1);
-r.setMonth(r.getMonth() + months);
-var last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
-r.setDate(Math.min(date.getDate(), last));
-return r;
+  var r = new Date(date.getFullYear(), date.getMonth(), 1);
+  r.setMonth(r.getMonth() + months);
+  var last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+  r.setDate(Math.min(date.getDate(), last));
+  return r;
 }
 function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
 function weekdayOf(date) { return WEEKDAYS[date.getDay()]; }
 function fmtLong(date) { return date.getFullYear() + '년 ' + (date.getMonth() + 1) + '월 ' + date.getDate() + '일 ' + weekdayOf(date) + '요일'; }
 function fmtDot(date) { return date.getFullYear() + '.' + pad2(date.getMonth() + 1) + '.' + pad2(date.getDate()); }
+function fmtYmdKo(date) { return date.getFullYear() + '년 ' + (date.getMonth() + 1) + '월 ' + date.getDate() + '일'; }
+
 /* ================================================================
-* 유연한 날짜 입력 (직접 타이핑 + 달력 팝업 공용)
-* - YYYY-MM-DD / YYYYMMDD / YYYY.M.D 등 다양한 형태 허용
-* - 타이핑 중 자동으로 YYYY-MM-DD 형태로 정리
-* ================================================================ */
-function formatDateInput(raw) {
-var d = String(raw || '').replace(/\D/g, '').slice(0, 8);
-if (d.length <= 4) return d;
-if (d.length <= 6) return d.slice(0, 4) + '-' + d.slice(4);
-return d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8);
+ * 1. 아이콘 / 공용 조각
+ * ================================================================ */
+function renderIcons(root) {
+  if (!window.lucide) return;
+  try {
+    lucide.createIcons();
+    // 변환된 <svg>에서 data-lucide를 지워, 다음 렌더에서 이미 그린 아이콘을
+    // 다시 갈아끼우지 않게 한다(클릭 순간 target이 분리되는 문제 방지).
+    var svgs = (root || document).querySelectorAll('svg[data-lucide]');
+    for (var i = 0; i < svgs.length; i++) svgs[i].removeAttribute('data-lucide');
+  } catch (e) {}
 }
-function parseFlexible(str) {
-if (!str) return null;
-var s = String(str).trim();
-var compact = s.replace(/[-./\s]/g, '');
-if (/^\d{8}$/.test(compact)) {
-return parseDate(compact.slice(0, 4) + '-' + compact.slice(4, 6) + '-' + compact.slice(6, 8));
+function ICON(name, cls) { return '<i data-lucide="' + name + '" class="' + (cls || 'w-4 h-4') + '"></i>'; }
+function badge(tone, text) {
+  var tones = {
+    emerald: 'bg-emerald-100 text-emerald-800',
+    amber: 'bg-amber-100 text-amber-800',
+    rose: 'bg-rose-100 text-rose-700',
+    slate: 'bg-slate-100 text-slate-700',
+    sky: 'bg-sky-100 text-sky-800',
+    violet: 'bg-violet-100 text-violet-800'
+  };
+  return '<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold ' + (tones[tone] || tones.emerald) + '">' + text + '</span>';
 }
-return parseDate(s);
+function statCard(iconName, tone, label, value, sub) {
+  var tones = {
+    emerald: 'from-emerald-500 to-teal-500',
+    amber: 'from-amber-500 to-orange-500',
+    rose: 'from-rose-500 to-pink-500',
+    sky: 'from-sky-500 to-cyan-500',
+    violet: 'from-violet-500 to-purple-500'
+  };
+  return '<div class="rounded-2xl border border-slate-200/70 bg-white p-3.5 text-center shadow-sm">' +
+    '<div class="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ' + (tones[tone] || tones.emerald) + '">' + ICON(iconName, 'w-[17px] h-[17px]') + '</div>' +
+    '<div class="num-nowrap text-[22px] font-extrabold leading-tight text-slate-900 sm:text-2xl">' + value + '</div>' +
+    '<div class="mt-0.5 text-sm font-semibold text-slate-700">' + label + '</div>' +
+    (sub ? '<div class="mt-0.5 text-sm text-slate-600">' + sub + '</div>' : '') +
+    '</div>';
 }
-var DATE_COMMITS = {};
-function bindFlexDate(inputId, commit) {
-DATE_COMMITS[inputId] = commit;
-var input = el(inputId);
-input.addEventListener('input', function (e) {
-var v = formatDateInput(e.target.value);
-if (v !== e.target.value) e.target.value = v;
-var d = parseFlexible(v);
-commit(d ? toInputValue(d) : v);
-toggleResetBtn(inputId, v !== '');
-});
+function emptyHint(text) {
+  return '<div class="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-base font-semibold text-slate-700">' + text + '</div>';
 }
-function toggleResetBtn(inputId, show) {
-var btn = document.querySelector('[data-reset-for="' + inputId + '"]');
-if (btn) btn.classList.toggle('hidden', !show);
+function errorCard(text) {
+  return '<div class="animate-fade-up mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-700">' +
+    ICON('alert-circle', 'w-[18px] h-[18px] mt-0.5 shrink-0') + '<span>' + text + '</span></div>';
 }
-/* ---- 달력 팝업 (공용) ---- */
-var DPK_EL = null;
-var DPK = null;
-function ensureDpkEl() {
-if (DPK_EL) return;
-DPK_EL = document.createElement('div');
-DPK_EL.className = 'fixed z-50 w-[280px] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-400/30';
-DPK_EL.style.display = 'none';
-document.body.appendChild(DPK_EL);
-DPK_EL.addEventListener('click', function (e) {
-var t = e.target.closest('[data-dpk]');
-if (!t) return;
-var act = t.dataset.dpk;
-if (act === 'prev') {
-DPK.m -= 1; if (DPK.m < 0) { DPK.m = 11; DPK.y -= 1; }
-DPK_EL.innerHTML = dpkInner(); renderIcons();
-} else if (act === 'next') {
-DPK.m += 1; if (DPK.m > 11) { DPK.m = 0; DPK.y += 1; }
-DPK_EL.innerHTML = dpkInner(); renderIcons();
-} else if (act === 'day') {
-selectDpkDate(DPK.y, DPK.m, parseInt(t.dataset.d, 10));
-} else if (act === 'today') {
-var td = today();
-DPK.y = td.getFullYear(); DPK.m = td.getMonth();
-DPK_EL.innerHTML = dpkInner(); renderIcons();
-} else if (act === 'close') {
-closeDatepicker();
+function lunarLibErrorCard() {
+  return errorCard('음력 계산 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
 }
-});
+var ACT = {};
+function __act(id) { try { if (ACT[id]) ACT[id](); } catch (e) { console.error(e); } }
+function btnAction(id, label, iconName, tone) {
+  var cls = tone === 'primary'
+    ? 'inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/25 transition active:scale-95 hover:bg-emerald-700'
+    : 'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-700 transition active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700';
+  return '<button type="button" onclick="window.__act(\'' + id + '\')" class="' + cls + '">' + ICON(iconName, 'w-4 h-4') + label + '</button>';
 }
-function dpkInner() {
-var y = DPK.y, m = DPK.m;
-var first = new Date(y, m, 1);
-var startDow = first.getDay();
-var dim = new Date(y, m + 1, 0).getDate();
-var sel = parseFlexible(el(DPK.inputId).value);
-var t = today();
-var todayY = t.getFullYear(), todayM = t.getMonth(), todayD = t.getDate();
-var wd = ['일', '월', '화', '수', '목', '금', '토'];
-var h = '';
-h += '<div class="mb-2 flex items-center justify-between">';
-h += '<button type="button" data-dpk="prev" class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-90" aria-label="이전 달">' + ICON('chevron-left', 'w-4 h-4') + '</button>';
-h += '<div class="text-base font-extrabold text-slate-900">' + y + '년 ' + (m + 1) + '월</div>';
-h += '<button type="button" data-dpk="next" class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-90" aria-label="다음 달">' + ICON('chevron-right', 'w-4 h-4') + '</button>';
-h += '</div>';
-h += '<div class="mb-1 grid grid-cols-7 text-center text-sm font-bold">';
-for (var i = 0; i < 7; i++) {
-h += '<div class="py-1 ' + (i === 0 ? 'text-rose-400' : i === 6 ? 'text-sky-400' : 'text-slate-500') + '">' + wd[i] + '</div>';
+var toastTimer = null;
+function toast(msg) {
+  var t = el('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 2200);
 }
-h += '</div>';
-h += '<div class="grid grid-cols-7 gap-y-0.5 text-center">';
-for (var j = 0; j < startDow; j++) h += '<div></div>';
-for (var d = 1; d <= dim; d++) {
-var isToday = (y === todayY && m === todayM && d === todayD);
-var isSel = !!sel && sel.getFullYear() === y && sel.getMonth() === m && sel.getDate() === d;
-var cls = 'flex h-9 items-center justify-center rounded-lg text-base font-semibold transition-all duration-150 ';
-if (isSel) cls += 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30';
-else if (isToday) cls += 'border border-emerald-300 bg-emerald-50 text-emerald-600';
-else cls += 'text-slate-800 hover:bg-emerald-50 hover:text-emerald-700';
-h += '<button type="button" data-dpk="day" data-d="' + d + '" class="' + cls + '">' + d + '</button>';
+function copyText(text, okMsg) {
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast(okMsg || '복사했어요'); } catch (e) { toast('복사하지 못했어요'); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(okMsg || '복사했어요'); }).catch(fallback);
+  } else fallback();
 }
-h += '</div>';
-h += '<div class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">';
-h += '<button type="button" data-dpk="today" class="rounded-lg px-2.5 py-1.5 text-sm font-bold text-emerald-600 transition hover:bg-emerald-50 active:scale-95">오늘로 이동</button>';
-h += '<button type="button" data-dpk="close" class="rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-600 transition hover:bg-slate-100 active:scale-95">닫기</button>';
-h += '</div>';
-return h;
-}
-function positionDpk() {
-if (!DPK) return;
-var rect = DPK.input.getBoundingClientRect();
-var w = 280, pad = 8, estH = 350;
-var left = Math.max(pad, Math.min(rect.left, window.innerWidth - w - pad));
-var top = rect.bottom + 6;
-if (top + estH > window.innerHeight - pad) top = Math.max(pad, rect.top - estH - 6);
-DPK_EL.style.left = left + 'px';
-DPK_EL.style.top = top + 'px';
-}
-function openDatepicker(inputId) {
-ensureDpkEl();
-var input = el(inputId);
-var d = parseFlexible(input.value) || today();
-DPK = { inputId: inputId, input: input, y: d.getFullYear(), m: d.getMonth() };
-DPK_EL.innerHTML = dpkInner();
-DPK_EL.style.display = 'block';
-positionDpk();
-renderIcons();
-}
-function closeDatepicker() {
-if (DPK_EL) DPK_EL.style.display = 'none';
-DPK = null;
-}
-function toggleDatepicker(inputId) {
-if (DPK && DPK.inputId === inputId) { closeDatepicker(); return; }
-openDatepicker(inputId);
-}
-function selectDpkDate(y, m, d) {
-if (!DPK) return;
-var id = DPK.inputId;
-var date = new Date(y, m, d);
-var v = toInputValue(date);
-var input = el(id);
-input.value = v;
-if (DATE_COMMITS[id]) DATE_COMMITS[id](v);
-toggleResetBtn(id, true);
-closeDatepicker();
-}
+
 /* ================================================================
-* 띠 데이터 & 계산
-* ================================================================ */
-var STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
-var GANZHI_BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+ * 2. 한국 공휴일 (음력 명절은 lunar-javascript로 계산 + 대체공휴일 규칙)
+ * ================================================================ */
+var EXTRA_HOLIDAYS = {
+  '2024-04-10': '국회의원 선거일',
+  '2024-10-01': '국군의 날',
+  '2025-01-27': '설 연휴 임시공휴일',
+  '2025-06-03': '대통령 선거일',
+  '2026-06-03': '지방선거일'
+};
+var HOLIDAY_CACHE = {};
+function holidayMap(year) {
+  if (HOLIDAY_CACHE[year]) return HOLIDAY_CACHE[year];
+  var map = Object.create(null);
+  function put(date, name, group) {
+    if (!date) return;
+    var k = toInputValue(date);
+    if (map[k]) { map[k].names.push(name); map[k].groups.push(group); }
+    else map[k] = { names: [name], groups: [group] };
+  }
+  var groups = [];
+  function group(name, dates, sub) { groups.push({ name: name, dates: dates, sub: sub }); }
+
+  group('신정', [new Date(year, 0, 1)], false);
+  group('삼일절', [new Date(year, 2, 1)], true);
+  group('어린이날', [new Date(year, 4, 5)], true);
+  group('현충일', [new Date(year, 5, 6)], false);
+  group('광복절', [new Date(year, 7, 15)], true);
+  group('개천절', [new Date(year, 9, 3)], true);
+  group('한글날', [new Date(year, 9, 9)], true);
+  group('성탄절', [new Date(year, 11, 25)], true);
+
+  if (typeof Lunar !== 'undefined') {
+    try {
+      var seollal = Lunar.fromYmd(year, 1, 1).getSolar();
+      var s = new Date(seollal.getYear(), seollal.getMonth() - 1, seollal.getDay());
+      group('설날 연휴', [addDays(s, -1), s, addDays(s, 1)], true);
+      var chuseok = Lunar.fromYmd(year, 8, 15).getSolar();
+      var c = new Date(chuseok.getYear(), chuseok.getMonth() - 1, chuseok.getDay());
+      group('추석 연휴', [addDays(c, -1), c, addDays(c, 1)], true);
+      var buddha = Lunar.fromYmd(year, 4, 8).getSolar();
+      group('부처님오신날', [new Date(buddha.getYear(), buddha.getMonth() - 1, buddha.getDay())], true);
+    } catch (e) { /* 음력 라이브러리 미로드 시 양력 공휴일만 */ }
+  }
+
+  // 기본 공휴일 등록
+  for (var i = 0; i < groups.length; i++) {
+    for (var j = 0; j < groups[i].dates.length; j++) {
+      put(groups[i].dates[j], groups[i].name, groups[i].name);
+    }
+  }
+  // 대체공휴일: 주말에 걸리거나 다른 공휴일과 겹치면 다음 평일
+  for (var g = 0; g < groups.length; g++) {
+    var grp = groups[g];
+    if (!grp.sub) continue;
+    var needSub = false;
+    for (var d = 0; d < grp.dates.length; d++) {
+      var dd = grp.dates[d];
+      if (dd.getDay() === 0 || dd.getDay() === 6) needSub = true;
+      var k = toInputValue(dd);
+      if (map[k] && map[k].groups.some(function (x) { return x !== grp.name; })) needSub = true;
+    }
+    if (!needSub) continue;
+    var last = grp.dates[grp.dates.length - 1];
+    var cand = addDays(last, 1);
+    for (var t = 0; t < 10; t++) {
+      var ck = toInputValue(cand);
+      if (cand.getDay() !== 0 && cand.getDay() !== 6 && !map[ck]) break;
+      cand = addDays(cand, 1);
+    }
+    put(cand, '대체공휴일', grp.name + ' 대체');
+  }
+  // 임시공휴일·선거일
+  Object.keys(EXTRA_HOLIDAYS).forEach(function (k) {
+    if (k.indexOf(String(year) + '-') === 0) put(parseDate(k), EXTRA_HOLIDAYS[k], 'extra');
+  });
+
+  var flat = Object.create(null);
+  Object.keys(map).forEach(function (k) {
+    var names = [];
+    for (var n = 0; n < map[k].names.length; n++) {
+      if (names.indexOf(map[k].names[n]) < 0) names.push(map[k].names[n]);
+    }
+    flat[k] = names.join(' · ');
+  });
+  HOLIDAY_CACHE[year] = flat;
+  return flat;
+}
+function holidayName(date) {
+  if (!date) return '';
+  var map = holidayMap(date.getFullYear());
+  return map[toInputValue(date)] || '';
+}
+function holidayBadge(date) {
+  var n = holidayName(date);
+  return n ? ' ' + badge('rose', ICON('flag', 'w-3.5 h-3.5') + esc(n)) : '';
+}
+
+/* ================================================================
+ * 3. 띠 / 나이
+ * ================================================================ */
+var STEMS = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
+var STEMS_HANJA = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+var BRANCH_HANJA = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 var STYLE = {
-rose: { idle: 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100', active: 'bg-rose-500 border-rose-600 text-white shadow-lg shadow-rose-500/30' },
-amber: { idle: 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100', active: 'bg-amber-500 border-amber-600 text-white shadow-lg shadow-amber-500/30' },
-orange: { idle: 'bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100', active: 'bg-orange-500 border-orange-600 text-white shadow-lg shadow-orange-500/30' },
-pink: { idle: 'bg-pink-50 border-pink-200 text-pink-700 hover:bg-pink-100', active: 'bg-pink-500 border-pink-600 text-white shadow-lg shadow-pink-500/30' },
-emerald: { idle: 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100', active: 'bg-emerald-500 border-emerald-600 text-white shadow-lg shadow-emerald-500/30' },
-lime: { idle: 'bg-lime-50 border-lime-200 text-lime-700 hover:bg-lime-100', active: 'bg-lime-600 border-lime-700 text-white shadow-lg shadow-lime-500/30' },
-cyan: { idle: 'bg-cyan-50 border-cyan-200 text-cyan-700 hover:bg-cyan-100', active: 'bg-cyan-500 border-cyan-600 text-white shadow-lg shadow-cyan-500/30' },
-violet: { idle: 'bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-100', active: 'bg-violet-500 border-violet-600 text-white shadow-lg shadow-violet-500/30' },
-yellow: { idle: 'bg-yellow-50 border-yellow-200 text-yellow-700 hover:bg-yellow-100', active: 'bg-yellow-500 border-yellow-600 text-white shadow-lg shadow-yellow-500/30' },
-red: { idle: 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100', active: 'bg-red-500 border-red-600 text-white shadow-lg shadow-red-500/30' },
-blue: { idle: 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100', active: 'bg-blue-500 border-blue-600 text-white shadow-lg shadow-blue-500/30' },
-fuchsia: { idle: 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-100', active: 'bg-fuchsia-500 border-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30' }
+  rose: { idle: 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100', active: 'bg-rose-500 border-rose-600 text-white shadow-lg shadow-rose-500/30' },
+  amber: { idle: 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100', active: 'bg-amber-500 border-amber-600 text-white shadow-lg shadow-amber-500/30' },
+  orange: { idle: 'bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100', active: 'bg-orange-500 border-orange-600 text-white shadow-lg shadow-orange-500/30' },
+  pink: { idle: 'bg-pink-50 border-pink-200 text-pink-700 hover:bg-pink-100', active: 'bg-pink-500 border-pink-600 text-white shadow-lg shadow-pink-500/30' },
+  emerald: { idle: 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100', active: 'bg-emerald-500 border-emerald-600 text-white shadow-lg shadow-emerald-500/30' },
+  lime: { idle: 'bg-lime-50 border-lime-200 text-lime-700 hover:bg-lime-100', active: 'bg-lime-600 border-lime-700 text-white shadow-lg shadow-lime-500/30' },
+  cyan: { idle: 'bg-cyan-50 border-cyan-200 text-cyan-700 hover:bg-cyan-100', active: 'bg-cyan-500 border-cyan-600 text-white shadow-lg shadow-cyan-500/30' },
+  violet: { idle: 'bg-violet-50 border-violet-200 text-violet-700 hover:bg-violet-100', active: 'bg-violet-500 border-violet-600 text-white shadow-lg shadow-violet-500/30' },
+  yellow: { idle: 'bg-yellow-50 border-yellow-200 text-yellow-700 hover:bg-yellow-100', active: 'bg-yellow-500 border-yellow-600 text-white shadow-lg shadow-yellow-500/30' },
+  red: { idle: 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100', active: 'bg-red-500 border-red-600 text-white shadow-lg shadow-red-500/30' },
+  blue: { idle: 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100', active: 'bg-blue-500 border-blue-600 text-white shadow-lg shadow-blue-500/30' },
+  fuchsia: { idle: 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-100', active: 'bg-fuchsia-500 border-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/30' }
 };
 var ZODIACS = [
-{ key: 'rat', name: '쥐', emoji: '🐭', idle: STYLE.rose.idle, active: STYLE.rose.active },
-{ key: 'ox', name: '소', emoji: '🐮', idle: STYLE.amber.idle, active: STYLE.amber.active },
-{ key: 'tiger', name: '호랑이', emoji: '🐯', idle: STYLE.orange.idle, active: STYLE.orange.active },
-{ key: 'rabbit', name: '토끼', emoji: '🐰', idle: STYLE.pink.idle, active: STYLE.pink.active },
-{ key: 'dragon', name: '용', emoji: '🐲', idle: STYLE.emerald.idle, active: STYLE.emerald.active },
-{ key: 'snake', name: '뱀', emoji: '🐍', idle: STYLE.lime.idle, active: STYLE.lime.active },
-{ key: 'horse', name: '말', emoji: '🐴', idle: STYLE.cyan.idle, active: STYLE.cyan.active },
-{ key: 'goat', name: '양', emoji: '🐑', idle: STYLE.violet.idle, active: STYLE.violet.active },
-{ key: 'monkey', name: '원숭이', emoji: '🐵', idle: STYLE.yellow.idle, active: STYLE.yellow.active },
-{ key: 'rooster', name: '닭', emoji: '🐔', idle: STYLE.red.idle, active: STYLE.red.active },
-{ key: 'dog', name: '개', emoji: '🐶', idle: STYLE.blue.idle, active: STYLE.blue.active },
-{ key: 'pig', name: '돼지', emoji: '🐷', idle: STYLE.fuchsia.idle, active: STYLE.fuchsia.active }
+  { key: 'rat', name: '쥐', emoji: '🐭', tone: 'rose' },
+  { key: 'ox', name: '소', emoji: '🐮', tone: 'amber' },
+  { key: 'tiger', name: '호랑이', emoji: '🐯', tone: 'orange' },
+  { key: 'rabbit', name: '토끼', emoji: '🐰', tone: 'pink' },
+  { key: 'dragon', name: '용', emoji: '🐲', tone: 'emerald' },
+  { key: 'snake', name: '뱀', emoji: '🐍', tone: 'lime' },
+  { key: 'horse', name: '말', emoji: '🐴', tone: 'cyan' },
+  { key: 'goat', name: '양', emoji: '🐑', tone: 'violet' },
+  { key: 'monkey', name: '원숭이', emoji: '🐵', tone: 'yellow' },
+  { key: 'rooster', name: '닭', emoji: '🐔', tone: 'red' },
+  { key: 'dog', name: '개', emoji: '🐶', tone: 'blue' },
+  { key: 'pig', name: '돼지', emoji: '🐷', tone: 'fuchsia' }
 ];
+ZODIACS.forEach(function (z) { z.idle = STYLE[z.tone].idle; z.active = STYLE[z.tone].active; });
 function getZodiacByYear(year) { return ZODIACS[(((year - 4) % 12) + 12) % 12]; }
-function getGanZhi(year) { return STEMS[(year - 4) % 10] + GANZHI_BRANCHES[(year - 4) % 12]; }
+function getGanZhi(year) { return STEMS[(((year - 4) % 10) + 10) % 10] + ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'][(((year - 4) % 12) + 12) % 12]; }
 function getManAge(birth, now) {
-var age = now.getFullYear() - birth.getFullYear();
-var monthDiff = now.getMonth() - birth.getMonth();
-if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) age -= 1;
-return age;
+  var age = now.getFullYear() - birth.getFullYear();
+  var monthDiff = now.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) age -= 1;
+  return age;
 }
 function getYearAge(birth, now) { return now.getFullYear() - birth.getFullYear(); }
 function getKoreanAge(birth, now) { return getYearAge(birth, now) + 1; }
 function buildZodiacRows(zodiac, currentYear, maxAge) {
-if (maxAge === undefined) maxAge = 100;
-var rows = [];
-for (var manAge = 0; manAge <= maxAge; manAge += 1) {
-var birthYear = currentYear - manAge;
-if (getZodiacByYear(birthYear).key === zodiac.key) {
-rows.push({ birthYear: birthYear, manAge: manAge, yearAge: currentYear - birthYear, zodiac: zodiac });
+  if (maxAge === undefined) maxAge = 100;
+  var rows = [];
+  for (var age = 0; age <= maxAge; age++) {
+    var birthYear = currentYear - age;
+    if (getZodiacByYear(birthYear).key === zodiac.key) {
+      rows.push({ birthYear: birthYear, yearAge: currentYear - birthYear, zodiac: zodiac });
+    }
+  }
+  return rows;
 }
-}
-return rows;
-}
+
 /* ================================================================
-* 음력 변환 (lunar-javascript — 브라우저 전역 Solar/Lunar)
-* ================================================================ */
-function isValidYmd(y, m, d) {
-if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
-if (m < 1 || m > 12 || d < 1) return false;
-return d <= new Date(y, m, 0).getDate();
+ * 4. 음력 변환
+ * ================================================================ */
+function isValidSolarYmd(y, m, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1) return false;
+  return d <= new Date(y, m, 0).getDate();
 }
 function solarToLunar(y, m, d) {
-if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') throw new Error('lunar lib not loaded');
-if (!isValidYmd(y, m, d)) throw new Error('invalid solar date');
-var solar = Solar.fromYmd(y, m, d);
-var lunar = solar.getLunar();
-var lm = lunar.getMonth(); // 윤달이면 음수
-return {
-year: lunar.getYear(),
-month: Math.abs(lm),
-day: lunar.getDay(),
-isLeap: lm < 0,
-ganZhi: lunar.getYearInGanZhi(),
-dayCn: lunar.getDayInChinese()
-};
+  if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') throw new Error('lunar lib not loaded');
+  if (!isValidSolarYmd(y, m, d)) throw new Error('invalid solar date');
+  var lunar = Solar.fromYmd(y, m, d).getLunar();
+  var lm = lunar.getMonth(); // 윤달이면 음수
+  return {
+    year: lunar.getYear(),
+    month: Math.abs(lm),
+    day: lunar.getDay(),
+    isLeap: lm < 0
+  };
 }
 function lunarToSolar(y, m, d, isLeap) {
-if (typeof Lunar === 'undefined' || typeof Solar === 'undefined') throw new Error('lunar lib not loaded');
-if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) throw new Error('invalid');
-if (m < 1 || m > 12 || d < 1 || d > 30) throw new Error('invalid lunar date');
-var lunar = Lunar.fromYmd(y, m, d, !!isLeap);
-var solar = lunar.getSolar();
-var back = solar.getLunar();
-if (!!isLeap !== (back.getMonth() < 0)) throw new Error('no such leap month');
-return {
-year: solar.getYear(),
-month: solar.getMonth(),
-day: solar.getDay(),
-weekday: solar.getWeekInChinese(),
-ganZhi: back.getYearInGanZhi(),
-lunarYear: back.getYear()
-};
+  if (typeof Lunar === 'undefined' || typeof Solar === 'undefined') throw new Error('lunar lib not loaded');
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) throw new Error('invalid');
+  if (m < 1 || m > 12 || d < 1 || d > 30) throw new Error('invalid lunar date');
+  var lunar = Lunar.fromYmd(y, isLeap ? -m : m, d); // ★ 윤달은 음수 월
+  var solar = lunar.getSolar();
+  var back = solar.getLunar();
+  if ((!!isLeap) !== (back.getMonth() < 0)) throw new Error('no such leap month');
+  if (Math.abs(back.getMonth()) !== m || back.getDay() !== d) throw new Error('no such lunar day');
+  return { year: solar.getYear(), month: solar.getMonth(), day: solar.getDay() };
 }
+function lunarToSolarSafe(y, m, d, isLeap) {
+  try {
+    var s = lunarToSolar(y, m, d, isLeap);
+    return { date: new Date(s.year, s.month - 1, s.day), fallback: false, lunar: { y: y, m: m, d: d, leap: !!isLeap } };
+  } catch (e) {
+    if (isLeap) {
+      try {
+        var s2 = lunarToSolar(y, m, d, false);
+        return { date: new Date(s2.year, s2.month - 1, s2.day), fallback: true, lunar: { y: y, m: m, d: d, leap: false } };
+      } catch (e2) { return null; }
+    }
+    return null;
+  }
+}
+function lunarLabel(ly, lm, ld, leap) { return '음력 ' + ly + '년 ' + (leap ? '윤' : '') + lm + '월 ' + ld + '일'; }
+/* 같은 음력 날짜의 양력 날짜를 앞으로 count개 */
+function lunarUpcoming(ly, lm, ld, leap, count, from) {
+  from = from || NOW;
+  var out = [];
+  var start = ly;
+  try {
+    var l = solarToLunar(from.getFullYear(), from.getMonth() + 1, from.getDate());
+    start = Math.max(ly, l.year);
+  } catch (e) {}
+  var guard = 0;
+  for (var y = start; out.length < count && guard < count + 15; y++, guard++) {
+    var r = lunarToSolarSafe(y, lm, ld, leap);
+    if (!r) continue;
+    if (r.date < from) continue;
+    r.lunarYear = y;
+    out.push(r);
+  }
+  return out;
+}
+
 /* ================================================================
-* 상태
-* ================================================================ */
+ * 5. 날짜 계산 보조 (생일, D-day 문구)
+ * ================================================================ */
+function birthdayInYear(month, day, year) {
+  var last = new Date(year, month, 0).getDate();
+  return new Date(year, month - 1, Math.min(day, last));
+}
+function nextBirthday(birth, from) {
+  from = from || NOW;
+  var d = birthdayInYear(birth.getMonth() + 1, birth.getDate(), from.getFullYear());
+  if (d < from) d = birthdayInYear(birth.getMonth() + 1, birth.getDate(), from.getFullYear() + 1);
+  return d;
+}
+function humanize(n) {
+  n = Math.abs(n);
+  var years = Math.floor(n / 365);
+  var months = Math.floor((n % 365) / 30);
+  var days = n % 30;
+  var parts = [];
+  if (years > 0) parts.push(years + '년');
+  if (months > 0) parts.push(months + '개월');
+  parts.push(days + '일');
+  return parts.join(' ');
+}
+function humanizeDir(diff) {
+  if (diff === 0) return '오늘';
+  return '약 ' + humanize(diff) + (diff > 0 ? ' 후' : ' 전');
+}
+function ddayText(n) {
+  if (n > 0) return 'D-' + n;
+  if (n === 0) return 'D-Day';
+  return 'D+' + (-n);
+}
+function ddayBadge(n) {
+  if (n > 0) return badge('emerald', ddayText(n));
+  if (n === 0) return badge('rose', 'D-Day 🎉');
+  return badge('slate', ddayText(n));
+}
+
+/* ================================================================
+ * 6. .ics (캘린더) 내보내기
+ * ================================================================ */
+function icsEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+    .replace(/\r\n|\n|\r/g, '\\n');
+}
+function icsDateStr(d) { return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+function icsStamp() {
+  var d = new Date();
+  return '' + d.getUTCFullYear() + pad2(d.getUTCMonth() + 1) + pad2(d.getUTCDate()) +
+    'T' + pad2(d.getUTCHours()) + pad2(d.getUTCMinutes()) + pad2(d.getUTCSeconds()) + 'Z';
+}
+function utf8Len(ch) {
+  var c = ch.codePointAt(0);
+  return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+}
+function icsFold(line) {
+  var out = [], cur = '', len = 0;
+  for (var i = 0; i < line.length; i++) {
+    var ch = line[i], l = utf8Len(ch);
+    if (len + l > 73) { out.push(cur); cur = ' ' + ch; len = 1 + l; }
+    else { cur += ch; len += l; }
+  }
+  out.push(cur);
+  return out.join('\r\n');
+}
+var ICS_SEQ = 0;
+function icsEvent(ev) {
+  var lines = [];
+  ICS_SEQ++;
+  lines.push('BEGIN:VEVENT');
+  lines.push('UID:' + (ev.uid || ('dtcalc-' + Date.now() + '-' + ICS_SEQ)) + '@mega808-del.github.io');
+  lines.push('DTSTAMP:' + icsStamp());
+  lines.push('DTSTART;VALUE=DATE:' + icsDateStr(ev.date));
+  lines.push('DTEND;VALUE=DATE:' + icsDateStr(addDays(ev.date, 1)));
+  lines.push('SUMMARY:' + icsEsc(ev.summary));
+  if (ev.yearly) lines.push('RRULE:FREQ=YEARLY');
+  if (ev.description) lines.push('DESCRIPTION:' + icsEsc(ev.description));
+  lines.push('TRANSP:TRANSPARENT');
+  lines.push('BEGIN:VALARM');
+  lines.push('TRIGGER:-PT15H');
+  lines.push('ACTION:DISPLAY');
+  lines.push('DESCRIPTION:' + icsEsc(ev.summary + ' 하루 전 알림'));
+  lines.push('END:VALARM');
+  lines.push('END:VEVENT');
+  return lines.map(icsFold);
+}
+function buildIcs(events, calName) {
+  var lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//mega808-del//date calculator//KO',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'X-WR-CALNAME:' + icsEsc(calName || '날짜 계산기'),
+    'X-WR-TIMEZONE:Asia/Seoul'
+  ];
+  for (var i = 0; i < events.length; i++) {
+    if (events[i]) lines = lines.concat(icsEvent(events[i]));
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+function slugify(s) {
+  return String(s || 'event').replace(/[^\w가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'event';
+}
+function downloadIcs(filename, events, calName) {
+  if (!events || !events.length) { toast('내보낼 날짜가 없어요'); return; }
+  var text = buildIcs(events, calName);
+  window.__lastIcs = text;
+  var blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
+  toast('캘린더 파일을 내려받았어요');
+}
+
+/* ================================================================
+ * 7. 상태
+ * ================================================================ */
 var NOW = today();
 var CURRENT_YEAR = NOW.getFullYear();
 var state = {
-tab: 'solar',
-slMode: 'solar2lunar',
-slDate: '',
-slLeap: false,
-ddMode: 'add',
-ddBase: '',
-ddDays: 100,
-ddTarget: '',
-ageBirth: '',
-zzKey: getZodiacByYear(CURRENT_YEAR).key,
-zzQuery: '',
-milDate: '',
-milBranch: 'army'
+  tab: 'solar',
+  slMode: 'solar2lunar',
+  slDate: '',
+  slLeap: false,
+  ddMode: 'add',
+  ddBase: '',
+  ddDays: 100,
+  ddTarget: '',
+  ageBirth: '',
+  zzKey: getZodiacByYear(CURRENT_YEAR).key,
+  zzQuery: '',
+  milDate: '',
+  milBranch: 'army'
 };
 var BRANCHES = [
-{ key: 'army', name: '육군', months: 18, desc: '18개월', icon: 'shield', idle: 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100', active: 'bg-emerald-500 border-emerald-600 text-white shadow-md shadow-emerald-500/30' },
-{ key: 'navy', name: '해군', months: 20, desc: '20개월', icon: 'anchor', idle: 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100', active: 'bg-sky-500 border-sky-600 text-white shadow-md shadow-sky-500/30' },
-{ key: 'air', name: '공군', months: 21, desc: '21개월', icon: 'plane', idle: 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100', active: 'bg-indigo-500 border-indigo-600 text-white shadow-md shadow-indigo-500/30' },
-{ key: 'marine', name: '해병대', months: 18, desc: '18개월', icon: 'ship', idle: 'bg-teal-50 border-teal-200 text-teal-700 hover:bg-teal-100', active: 'bg-teal-500 border-teal-600 text-white shadow-md shadow-teal-500/30' },
-{ key: 'public', name: '공익근무', months: 21, desc: '21개월', icon: 'heart-handshake', idle: 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100', active: 'bg-amber-500 border-amber-600 text-white shadow-md shadow-amber-500/30' }
+  { key: 'army', name: '육군', months: 18, desc: '18개월', icon: 'shield', idle: 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100', active: 'bg-emerald-500 border-emerald-600 text-white shadow-md shadow-emerald-500/30' },
+  { key: 'navy', name: '해군', months: 20, desc: '20개월', icon: 'anchor', idle: 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100', active: 'bg-sky-500 border-sky-600 text-white shadow-md shadow-sky-500/30' },
+  { key: 'air', name: '공군', months: 21, desc: '21개월', icon: 'plane', idle: 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100', active: 'bg-indigo-500 border-indigo-600 text-white shadow-md shadow-indigo-500/30' },
+  { key: 'marine', name: '해병대', months: 18, desc: '18개월', icon: 'ship', idle: 'bg-teal-50 border-teal-200 text-teal-700 hover:bg-teal-100', active: 'bg-teal-500 border-teal-600 text-white shadow-md shadow-teal-500/30' },
+  { key: 'public', name: '공익근무', months: 21, desc: '21개월', icon: 'heart-handshake', idle: 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100', active: 'bg-amber-500 border-amber-600 text-white shadow-md shadow-amber-500/30' }
 ];
+
 /* ================================================================
-* 공용 렌더 헬퍼
-* ================================================================ */
-function el(id) { return document.getElementById(id); }
-function renderIcons() { if (window.lucide) lucide.createIcons(); }
-function ICON(name, cls) { return '<i data-lucide="' + name + '" class="' + (cls || 'w-4 h-4') + '"></i>'; }
-function badge(tone, text) {
-var tones = {
-emerald: 'bg-emerald-100 text-emerald-700',
-amber: 'bg-amber-100 text-amber-700',
-rose: 'bg-rose-100 text-rose-700',
-slate: 'bg-slate-100 text-slate-600',
-sky: 'bg-sky-100 text-sky-700'
-};
-return '<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-bold ' + (tones[tone] || tones.emerald) + '">' + text + '</span>';
+ * 8. 탭 / 세그먼트 / 칩
+ * ================================================================ */
+var TAB_ACTIVE = 'tab-btn flex flex-col items-center gap-1 rounded-xl px-0.5 py-2.5 transition-all duration-200 active:scale-95 bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/30';
+var TAB_INACTIVE = 'tab-btn flex flex-col items-center gap-1 rounded-xl px-0.5 py-2.5 transition-all duration-200 active:scale-95 text-slate-700 hover:bg-slate-100 hover:text-slate-900';
+function switchTab(key) {
+  state.tab = key;
+  closeDatepicker();
+  var tabs = document.querySelectorAll('[data-tab]');
+  for (var i = 0; i < tabs.length; i++) {
+    var active = tabs[i].dataset.tab === key;
+    tabs[i].className = active ? TAB_ACTIVE : TAB_INACTIVE;
+    tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+  }
+  var panels = document.querySelectorAll('.tab-panel');
+  for (var j = 0; j < panels.length; j++) {
+    var show = panels[j].id === 'panel-' + key;
+    if (show) {
+      panels[j].classList.remove('hidden');
+      panels[j].classList.remove('animate-fade-up');
+      void panels[j].offsetWidth;
+      panels[j].classList.add('animate-fade-up');
+    } else panels[j].classList.add('hidden');
+  }
+  try { history.replaceState(null, '', '#' + key); } catch (e) {}
 }
-function statCard(iconName, tone, label, value, sub) {
-var tones = {
-emerald: 'from-emerald-500 to-teal-500',
-amber: 'from-amber-500 to-orange-500',
-rose: 'from-rose-500 to-pink-500',
-sky: 'from-sky-500 to-cyan-500',
-violet: 'from-violet-500 to-purple-500'
-};
-return '<div class="rounded-2xl border border-slate-200/70 bg-white p-4 text-center shadow-sm">' +
-'<div class="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ' + (tones[tone] || tones.emerald) + '">' + ICON(iconName, 'w-[17px] h-[17px]') + '</div>' +
-'<div class="text-3xl font-extrabold text-slate-900">' + value + '</div>' +
-'<div class="mt-0.5 text-sm font-medium text-slate-700">' + label + '</div>' +
-(sub ? '<div class="mt-0.5 text-sm text-slate-500">' + sub + '</div>' : '') +
-'</div>';
-}
-function emptyHint(text) {
-return '<div class="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-base font-semibold text-slate-700">' + text + '</div>';
-}
-function lunarLibErrorCard() {
-return '<div class="animate-fade-up mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-600">' +
-ICON('alert-circle', 'w-[17px] h-[17px] mt-0.5 shrink-0') +
-'음력 계산 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</div>';
-}
-var SEG_ACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-base font-semibold transition-all duration-200 active:scale-95 bg-white text-emerald-600 shadow-sm';
-var SEG_INACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-base font-semibold transition-all duration-200 active:scale-95 text-slate-700 hover:bg-white/60 hover:text-slate-900';
+var SEG_ACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-base font-bold transition-all duration-200 active:scale-95 bg-white text-emerald-700 shadow-sm';
+var SEG_INACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-base font-bold transition-all duration-200 active:scale-95 text-slate-700 hover:bg-white/60 hover:text-slate-900';
 function updateSegmented(group, value) {
-var buttons = document.querySelectorAll('[data-seg="' + group + '"]');
-for (var i = 0; i < buttons.length; i++) {
-var btn = buttons[i];
-btn.className = btn.dataset.value === value ? SEG_ACTIVE : SEG_INACTIVE;
-btn.setAttribute('aria-selected', btn.dataset.value === value);
+  var buttons = document.querySelectorAll('[data-seg="' + group + '"]');
+  for (var i = 0; i < buttons.length; i++) {
+    var btn = buttons[i];
+    btn.className = btn.dataset.value === value ? SEG_ACTIVE : SEG_INACTIVE;
+    btn.setAttribute('aria-selected', btn.dataset.value === value ? 'true' : 'false');
+  }
 }
-}
-var CHIP_ACTIVE = 'rounded-full border border-emerald-500 bg-emerald-500 px-3 py-1.5 text-sm font-bold text-white shadow-md shadow-emerald-500/30 transition-all duration-200 active:scale-95';
-var CHIP_INACTIVE = 'rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-800 transition-all duration-200 active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700';
+var CHIP_ACTIVE = 'dd-chip rounded-full border border-emerald-600 bg-emerald-600 px-3.5 py-2 text-sm font-bold text-white shadow-md shadow-emerald-500/30 transition-all duration-200 active:scale-95';
+var CHIP_INACTIVE = 'dd-chip rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-bold text-slate-800 transition-all duration-200 active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700';
 function updateChips() {
-var chips = document.querySelectorAll('[data-days]');
-for (var i = 0; i < chips.length; i++) {
-chips[i].className = Number(chips[i].dataset.days) === state.ddDays ? CHIP_ACTIVE : CHIP_INACTIVE;
+  var chips = document.querySelectorAll('[data-days]');
+  for (var i = 0; i < chips.length; i++) {
+    chips[i].className = Number(chips[i].dataset.days) === Number(state.ddDays) ? CHIP_ACTIVE : CHIP_INACTIVE;
+  }
 }
-}
+
 /* ================================================================
-* 탭 1: 양력/음력 변환
-* ================================================================ */
+ * 9. 달력 팝업
+ * ================================================================ */
+var DPK_EL = null;
+var DPK = null;
+var DPK_RO = null;
+function ensureDpkEl() {
+  if (DPK_EL) return;
+  DPK_EL = document.createElement('div');
+  DPK_EL.className = 'fixed z-50 w-[300px] max-w-[calc(100vw-16px)] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-500/30';
+  DPK_EL.setAttribute('role', 'dialog');
+  DPK_EL.setAttribute('aria-modal', 'false');
+  DPK_EL.setAttribute('aria-label', '달력에서 날짜 선택');
+  DPK_EL.setAttribute('tabindex', '-1');
+  DPK_EL.style.display = 'none';
+  document.body.appendChild(DPK_EL);
+  // Tailwind CDN은 새 클래스의 CSS를 비동기로 만들어 붙이므로, 크기가 바뀔 때마다 위치를 다시 잡는다
+  if (window.ResizeObserver) {
+    DPK_RO = new ResizeObserver(function () { if (DPK) positionDpk(); });
+    DPK_RO.observe(DPK_EL);
+  }
+  DPK_EL.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-dpk]');
+    if (!t || !DPK) return;
+    var act = t.dataset.dpk;
+    if (act === 'prev') { DPK.m -= 1; if (DPK.m < 0) { DPK.m = 11; DPK.y -= 1; } refreshDpk(); }
+    else if (act === 'next') { DPK.m += 1; if (DPK.m > 11) { DPK.m = 0; DPK.y += 1; } refreshDpk(); }
+    else if (act === 'day') selectDpkDate(DPK.y, DPK.m, parseInt(t.dataset.d, 10));
+    else if (act === 'today') { var td = today(); DPK.y = td.getFullYear(); DPK.m = td.getMonth(); refreshDpk(); }
+    else if (act === 'close') closeDatepicker();
+  });
+}
+function refreshDpk() {
+  if (!DPK || !DPK_EL) return;
+  DPK_EL.innerHTML = dpkInner();
+  positionDpk();
+  renderIcons();
+}
+function isLunarField(id) {
+  return (id === 'sl-date' && state.slMode === 'lunar2solar') ||
+    (id === 'an-date' && anniForm.calendar === 'lunar');
+}
+function leapForField(id) {
+  if (id === 'sl-date') return !!state.slLeap;
+  if (id === 'an-date') return !!el('an-leap').checked;
+  return false;
+}
+function dpkSelectedSolar() {
+  if (!DPK) return null;
+  var raw = DPK.input.value;
+  if (isLunarField(DPK.inputId)) {
+    var l = parseLunarYmd(raw);
+    if (!l) return null;
+    var r = lunarToSolarSafe(l.y, l.m, l.d, leapForField(DPK.inputId));
+    return r ? r.date : null;
+  }
+  return parseFlexible(raw);
+}
+function dpkAnchorDate() {
+  var s = dpkSelectedSolar();
+  return s || today();
+}
+function dpkInner() {
+  var y = DPK.y, m = DPK.m;
+  var first = new Date(y, m, 1);
+  var startDow = first.getDay();
+  var dim = new Date(y, m + 1, 0).getDate();
+  var sel = dpkSelectedSolar();
+  var t = today();
+  var h = '';
+  h += '<div class="mb-2 flex items-center justify-between">';
+  h += '<button type="button" data-dpk="prev" class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-90" aria-label="이전 달">' + ICON('chevron-left', 'w-5 h-5') + '</button>';
+  h += '<div class="text-base font-extrabold text-slate-900">' + y + '년 ' + (m + 1) + '월</div>';
+  h += '<button type="button" data-dpk="next" class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-90" aria-label="다음 달">' + ICON('chevron-right', 'w-5 h-5') + '</button>';
+  h += '</div>';
+  h += '<div class="mb-1 grid grid-cols-7 text-center text-sm font-bold">';
+  for (var i = 0; i < 7; i++) {
+    h += '<div class="py-1 ' + (i === 0 ? 'text-rose-500' : i === 6 ? 'text-sky-600' : 'text-slate-600') + '">' + WEEKDAYS[i] + '</div>';
+  }
+  h += '</div>';
+  h += '<div class="grid grid-cols-7 gap-y-0.5 text-center">';
+  for (var j = 0; j < startDow; j++) h += '<div></div>';
+  for (var d = 1; d <= dim; d++) {
+    var date = new Date(y, m, d);
+    var isToday = (y === t.getFullYear() && m === t.getMonth() && d === t.getDate());
+    var isSel = !!sel && sel.getFullYear() === y && sel.getMonth() === m && sel.getDate() === d;
+    var hol = holidayName(date);
+    var isSun = date.getDay() === 0, isSat = date.getDay() === 6;
+    var cls = 'relative flex h-10 items-center justify-center rounded-lg text-base font-semibold transition-all duration-150 ';
+    if (isSel) cls += 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30';
+    else if (isToday) cls += 'border-2 border-emerald-500 bg-emerald-50 text-emerald-700';
+    else if (hol) cls += 'bg-rose-50 text-rose-600 font-bold hover:bg-rose-100';
+    else if (isSun) cls += 'text-rose-500 hover:bg-rose-50';
+    else if (isSat) cls += 'text-sky-600 hover:bg-sky-50';
+    else cls += 'text-slate-800 hover:bg-emerald-50 hover:text-emerald-700';
+    h += '<button type="button" data-dpk="day" data-d="' + d + '" aria-label="' + fmtYmdKo(date) + (hol ? ' ' + esc(hol) : '') + '" class="' + cls + '">' + d +
+      (hol ? '<span class="absolute bottom-1 h-1 w-1 rounded-full ' + (isSel ? 'bg-white' : 'bg-rose-500') + '"></span>' : '') + '</button>';
+  }
+  h += '</div>';
+  var monthHols = [];
+  var hmap = holidayMap(y);
+  Object.keys(hmap).forEach(function (k) {
+    var p = k.split('-');
+    if (+p[0] === y && (+p[1] - 1) === m) monthHols.push({ d: +p[2], name: hmap[k] });
+  });
+  monthHols.sort(function (a, b) { return a.d - b.d; });
+  h += '<div class="mt-2 border-t border-slate-100 pt-2 text-sm leading-relaxed text-slate-600">';
+  if (monthHols.length) {
+    h += '<span class="font-bold text-rose-600">공휴일</span> ' + monthHols.map(function (x) { return (m + 1) + '/' + x.d + ' ' + esc(x.name); }).join(' · ');
+  } else h += '이 달에는 공휴일이 없어요';
+  h += '</div>';
+  h += '<div class="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">';
+  h += '<button type="button" data-dpk="today" class="rounded-lg px-2.5 py-1.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-50 active:scale-95">오늘로 이동</button>';
+  h += '<button type="button" data-dpk="close" class="rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100 active:scale-95">닫기</button>';
+  h += '</div>';
+  return h;
+}
+function positionDpk() {
+  if (!DPK || !DPK_EL) return;
+  var rect = DPK.input.getBoundingClientRect();
+  var w = DPK_EL.offsetWidth || 300;
+  var hgt = DPK_EL.offsetHeight || 380;
+  var pad = 8;
+  var left = Math.max(pad, Math.min(rect.left, window.innerWidth - w - pad));
+  var below = rect.bottom + 8;
+  var above = rect.top - hgt - 8;
+  var top;
+  if (below + hgt <= window.innerHeight - pad) top = below;
+  else if (above >= pad) top = above;
+  else top = Math.max(pad, window.innerHeight - hgt - pad);
+  DPK_EL.style.left = left + 'px';
+  DPK_EL.style.top = top + 'px';
+}
+function openDatepicker(inputId) {
+  ensureDpkEl();
+  var input = el(inputId);
+  if (!input) return;
+  DPK = { inputId: inputId, input: input };
+  var anchor = dpkAnchorDate();
+  DPK.y = anchor.getFullYear();
+  DPK.m = anchor.getMonth();
+  DPK_EL.innerHTML = dpkInner();
+  DPK_EL.style.display = 'block';
+  positionDpk();
+  requestAnimationFrame(positionDpk);
+  setTimeout(positionDpk, 60);
+  setTimeout(positionDpk, 220);
+  try { DPK_EL.focus({ preventScroll: true }); } catch (e) {}
+  renderIcons();
+}
+function closeDatepicker() {
+  if (DPK_EL) DPK_EL.style.display = 'none';
+  DPK = null;
+}
+function toggleDatepicker(inputId) {
+  if (DPK && DPK.inputId === inputId) { closeDatepicker(); return; }
+  openDatepicker(inputId);
+}
+function selectDpkDate(y, m, d) {
+  if (!DPK) return;
+  var id = DPK.inputId;
+  var date = new Date(y, m, d);
+  var input = el(id);
+  if (isLunarField(id)) {
+    try {
+      var l = solarToLunar(y, m + 1, d);
+      input.value = l.year + '-' + pad2(l.month) + '-' + pad2(l.day);
+      if (id === 'sl-date') {
+        state.slLeap = !!l.isLeap; state.slDate = input.value;
+        el('sl-leap').checked = !!l.isLeap;
+        updateSolarResults();
+      } else if (id === 'an-date') {
+        el('an-leap').checked = !!l.isLeap;
+        updateAnnivFormPreview();
+      }
+      toggleResetBtn(id, true);
+      closeDatepicker();
+      return;
+    } catch (e) { /* 실패 시 양력값으로 폴백 */ }
+  }
+  input.value = toInputValue(date);
+  if (DATE_COMMITS[id]) DATE_COMMITS[id](input.value);
+  toggleResetBtn(id, true);
+  closeDatepicker();
+}
+
+/* ================================================================
+ * 10. 날짜 입력 (유연한 입력 + blur 정규화)
+ * ================================================================ */
+var DATE_COMMITS = {};
+function bindDateInput(inputId, commit) {
+  DATE_COMMITS[inputId] = commit;
+  var input = el(inputId);
+  if (!input) return;
+  input.addEventListener('input', function (e) {
+    var cleaned = String(e.target.value).replace(/[^0-9\-.\/\s]/g, '');
+    if (cleaned !== e.target.value) e.target.value = cleaned;
+    toggleResetBtn(inputId, e.target.value !== '');
+    commit(e.target.value.trim());
+  });
+  input.addEventListener('blur', function () {
+    var raw = input.value.trim();
+    if (!raw) return;
+    if (isLunarField(inputId)) {
+      var l = parseLunarYmd(raw);
+      if (l) { input.value = l.y + '-' + pad2(l.m) + '-' + pad2(l.d); commit(input.value); }
+    } else {
+      var d = parseFlexible(raw);
+      if (d) { input.value = toInputValue(d); commit(input.value); }
+    }
+  });
+}
+function toggleResetBtn(inputId, show) {
+  var btn = document.querySelector('[data-reset-for="' + inputId + '"]');
+  if (btn) btn.classList.toggle('hidden', !show);
+}
+
+/* ================================================================
+ * 11. 탭 1: 양력 ↔ 음력
+ * ================================================================ */
+function dateMetaLine(date) {
+  var z = getZodiacByYear(date.getFullYear());
+  return getGanZhi(date.getFullYear()) + '년 · ' + z.emoji + ' ' + z.name + '띠';
+}
 function updateSolarResults() {
-var slot = el('sl-result');
-var wrap = el('sl-leap-wrap');
-// 윤달 체크박스는 음력→양력 모드에서만 표시
-wrap.style.display = (state.slMode === 'lunar2solar') ? 'flex' : 'none';
-updateSegmented('sl-mode', state.slMode);
-if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') {
-slot.innerHTML = lunarLibErrorCard();
-renderIcons();
-return;
+  var slot = el('sl-result');
+  var wrap = el('sl-leap-wrap');
+  var hint = el('sl-mode-hint');
+  wrap.style.display = (state.slMode === 'lunar2solar') ? 'flex' : 'none';
+  updateSegmented('sl-mode', state.slMode);
+  hint.textContent = state.slMode === 'lunar2solar'
+    ? '음력 날짜를 직접 입력해도 되고, 달력에서 고르면 그날의 음력 날짜로 입력됩니다.'
+    : '';
+  if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') {
+    slot.innerHTML = lunarLibErrorCard();
+    renderIcons();
+    return;
+  }
+  if (!state.slDate) {
+    slot.innerHTML = emptyHint('날짜를 입력하거나 달력에서 골라 주세요');
+    renderIcons();
+    return;
+  }
+  if (state.slMode === 'solar2lunar') {
+    var d = parseFlexible(state.slDate);
+    if (!d) {
+      slot.innerHTML = errorCard('날짜를 다시 확인해 주세요. 예: 2026-01-05, 20260105');
+      renderIcons();
+      return;
+    }
+    var l = solarToLunar(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    var lunarText = '음력 ' + l.year + '년 ' + (l.isLeap ? '윤' : '') + l.month + '월 ' + l.day + '일';
+    var copyText1 = lunarText + ' (' + fmtYmdKo(d) + ' ' + weekdayOf(d) + '요일' + (holidayName(d) ? ' · ' + holidayName(d) : '') + ')';
+    ACT['sl-copy'] = function () { copyText(copyText1, '음력 변환 결과를 복사했어요'); };
+    ACT['sl-ics'] = function () {
+      downloadIcs('lunar-' + toInputValue(d) + '.ics', [{ date: d, summary: lunarText, description: fmtYmdKo(d) + ' ' + weekdayOf(d) + '요일' }], '날짜 계산기');
+    };
+    slot.innerHTML =
+      '<div class="animate-fade-up mt-5 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-5">' +
+        '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-amber-800">' + ICON('moon', 'w-4 h-4') + '음력 변환 결과' + (l.isLeap ? badge('amber', '윤달') : '') + holidayBadge(d) + '</div>' +
+        '<div class="mt-2 text-[28px] font-black leading-tight break-keep text-amber-900">' + lunarText + '</div>' +
+        '<div class="mt-2 break-keep text-base font-semibold text-amber-900/90">' + fmtYmdKo(d) + ' (' + weekdayOf(d) + ') · ' + dateMetaLine(d) + '</div>' +
+        '<div class="mt-1 break-keep text-sm font-medium text-amber-800/80">입력한 양력 ' + toInputValue(d) + '을 음력 ' + l.month + '월 ' + l.day + '일로 바꾼 결과예요.</div>' +
+        '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('sl-copy', '결과 복사', 'copy', 'primary') + btnAction('sl-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
+      '</div>';
+    renderIcons();
+    return;
+  }
+
+  // 음력 → 양력
+  var ly = parseLunarYmd(state.slDate);
+  if (!ly) {
+    slot.innerHTML = errorCard('음력 날짜를 확인해 주세요. 예: 2021-02-30 (음력은 29~30일까지 있어요)');
+    renderIcons();
+    return;
+  }
+  try {
+    var s = lunarToSolar(ly.y, ly.m, ly.d, state.slLeap);
+    var sd = new Date(s.year, s.month - 1, s.day);
+    var solText = fmtYmdKo(sd);
+    var lab = lunarLabel(ly.y, ly.m, ly.d, state.slLeap);
+    var copyText2 = solText + ' (' + weekdayOf(sd) + '요일)' + (holidayName(sd) ? ' · ' + holidayName(sd) : '') + ' ← ' + lab;
+    ACT['sl-copy'] = function () { copyText(copyText2, '양력 변환 결과를 복사했어요'); };
+    ACT['sl-ics'] = function () {
+      downloadIcs('solar-' + toInputValue(sd) + '.ics', [{ date: sd, summary: solText + ' ' + lab, description: lab + '의 양력 날짜' }], '날짜 계산기');
+    };
+    var up = lunarUpcoming(ly.y, ly.m, ly.d, state.slLeap, 5, NOW);
+    var upHtml = '';
+    if (up.length) {
+      upHtml = '<div class="mt-4 rounded-xl border border-emerald-200/70 bg-white/70 p-3">' +
+        '<div class="mb-1.5 text-sm font-bold text-emerald-900">매년 같은 음력 날짜의 양력 날짜</div>' +
+        '<ul class="space-y-1 text-sm font-semibold text-slate-700">' +
+        up.map(function (u) {
+          return '<li class="flex items-center justify-between gap-2"><span>' + u.lunarYear + '년 · ' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')</span>' +
+            '<span class="text-slate-600">' + ddayText(daysBetween(NOW, u.date)) + '</span></li>';
+        }).join('') +
+        '</ul>' +
+        (up.some(function (u) { return u.fallback; }) ? '<p class="mt-1.5 text-sm text-amber-700">윤달이 없는 해는 평달로 계산했어요.</p>' : '') +
+        '</div>';
+    }
+    slot.innerHTML =
+      '<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
+        '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-emerald-800">' + ICON('sun', 'w-4 h-4') + '양력 변환 결과' + (state.slLeap ? badge('amber', '윤달') : '') + holidayBadge(sd) + '</div>' +
+        '<div class="mt-2 text-[28px] font-black leading-tight break-keep text-emerald-900">' + solText + ' (' + weekdayOf(sd) + ')</div>' +
+        '<div class="mt-2 break-keep text-base font-semibold text-emerald-900/90">' + lab + ' · ' + dateMetaLine(sd) + '</div>' +
+        upHtml +
+        '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('sl-copy', '결과 복사', 'copy', 'primary') + btnAction('sl-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
+      '</div>';
+  } catch (e) {
+    var msg = '변환할 수 없는 날짜예요. ';
+    if (state.slLeap) msg += ly.y + '년에는 윤' + ly.m + '월이 없을 수 있어요. 윤달 표시를 해제하고 다시 확인해 주세요.';
+    else msg += '음력 ' + ly.y + '년 ' + ly.m + '월 ' + ly.d + '일이 실제로 있는지 확인해 주세요(음력은 29~30일까지).';
+    slot.innerHTML = errorCard(msg);
+  }
+  renderIcons();
 }
-var d = parseDate(state.slDate);
-if (!d) {
-slot.innerHTML = emptyHint('날짜를 선택해주세요 📅');
-renderIcons();
-return;
-}
-var y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
-try {
-if (state.slMode === 'solar2lunar') {
-var l = solarToLunar(y, m, day);
-var zName = getZodiacByYear(l.year).name;
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-5">' +
-'<div class="flex items-center gap-1.5 text-sm font-bold text-amber-700">' +
-ICON('moon', 'w-3.5 h-3.5') + ' 음력 변환 결과' + (l.isLeap ? badge('amber', '윤달') : '') + '</div>' +
-'<div class="mt-2 flex items-baseline gap-2">' +
-'<span class="text-4xl font-black tracking-tight text-amber-900">' + l.year + '년 ' + l.month + '월 ' + l.day + '일</span>' +
-ICON('arrow-right', 'w-4 h-4 shrink-0 text-amber-400') + '</div>' +
-'<div class="mt-1.5 text-base font-semibold text-amber-800">' + l.ganZhi + '년 · ' + zName + '띠 · ' + l.dayCn + '</div>' +
-'</div>';
-} else {
-var s = lunarToSolar(y, m, day, state.slLeap);
-var zName2 = getZodiacByYear(s.lunarYear).name;
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
-'<div class="flex items-center gap-1.5 text-sm font-bold text-emerald-700">' +
-ICON('sun', 'w-3.5 h-3.5') + ' 양력 변환 결과</div>' +
-'<div class="mt-2 flex items-baseline gap-2">' +
-'<span class="text-4xl font-black tracking-tight text-emerald-900">' + s.year + '년 ' + s.month + '월 ' + s.day + '일</span>' +
-ICON('arrow-right', 'w-4 h-4 shrink-0 text-emerald-400') + '</div>' +
-'<div class="mt-1.5 text-base font-semibold text-emerald-800">' + s.weekday + ' · ' + s.ganZhi + '년 ' + zName2 + '띠</div>' +
-'</div>';
-}
-} catch (e) {
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-600">' +
-ICON('alert-circle', 'w-[17px] h-[17px] mt-0.5 shrink-0') +
-'변환할 수 없는 날짜입니다. 윤달 여부를 다시 확인해 주세요.</div>';
-}
-renderIcons();
-}
+
 /* ================================================================
-* 탭 2: 날짜 / D-Day
-* ================================================================ */
-function humanize(n) {
-var sign = n < 0 ? '-' : '';
-var abs = Math.abs(n);
-var years = Math.floor(abs / 365);
-var months = Math.floor((abs % 365) / 30);
-var days = abs % 30;
-var parts = [];
-if (years > 0) parts.push(years + '년');
-if (months > 0) parts.push(months + '개월');
-parts.push(days + '일');
-return sign + parts.join(' ');
-}
-function ddayBadge(n) {
-if (n > 0) return badge('emerald', 'D-' + n);
-if (n === 0) return badge('rose', 'D-Day 🎉');
-return badge('slate', 'D+' + (-n));
-}
+ * 12. 탭 2: 날짜 / D-Day
+ * ================================================================ */
 function updateDdayResults() {
-updateSegmented('dd-mode', state.ddMode);
-updateChips();
-var isAdd = state.ddMode === 'add';
-el('dd-add').classList.toggle('hidden', !isAdd);
-el('dd-dday').classList.toggle('hidden', isAdd);
-if (isAdd) {
-var base = parseDate(state.ddBase);
-var slot = el('dd-add-result');
-if (!base) { slot.innerHTML = ''; return; }
-var target = addDays(base, state.ddDays);
-var dFromToday = daysBetween(NOW, target);
-var signDays = state.ddDays > 0 ? '+' : '';
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
-'<div class="flex items-center gap-1.5 text-sm font-bold text-emerald-600">' +
-'<span>' + fmtDot(base) + '</span>' + ICON('arrow-right', 'w-3.5 h-3.5') + '<span>' + signDays + state.ddDays + '일</span></div>' +
-'<div class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">' +
-'<span class="text-4xl font-black tracking-tight text-emerald-900">' + fmtDot(target) + '</span>' +
-'<span class="text-base font-bold text-emerald-600">(' + weekdayOf(target) + ')</span></div>' +
-'<div class="mt-2 flex flex-wrap items-center gap-1.5">' +
-'<span class="text-sm font-semibold text-emerald-700">오늘 기준</span>' + ddayBadge(dFromToday) +
-(Math.abs(dFromToday) > 0 ? '<span class="text-sm text-emerald-600/80">약 ' + humanize(dFromToday) + '</span>' : '') +
-'</div></div>';
-} else {
-var target2 = parseDate(state.ddTarget);
-var slot2 = el('dd-dday-result');
-if (!target2) { slot2.innerHTML = ''; return; }
-var diff = daysBetween(NOW, target2);
-var hero;
-if (diff > 0) {
-hero = '<div class="text-sm font-bold text-emerald-600">목표일까지</div>' +
-'<div class="mt-1 text-6xl font-black tracking-tight text-emerald-600">D-' + diff + '</div>';
-} else if (diff === 0) {
-hero = '<div class="text-sm font-bold text-rose-500">오늘이 바로 그날!</div>' +
-'<div class="mt-1 flex items-center justify-center gap-2 text-5xl font-black text-rose-500">D-Day ' + ICON('party-popper', 'w-8 h-8') + '</div>';
-} else {
-hero = '<div class="text-sm font-bold text-slate-700">이미 지난 날</div>' +
-'<div class="mt-1 text-6xl font-black tracking-tight text-slate-700">D+' + (-diff) + '</div>';
+  updateSegmented('dd-mode', state.ddMode);
+  updateChips();
+  var isAdd = state.ddMode === 'add';
+  el('dd-add').classList.toggle('hidden', !isAdd);
+  el('dd-dday').classList.toggle('hidden', isAdd);
+  if (isAdd) {
+    var slot = el('dd-add-result');
+    var base = parseFlexible(state.ddBase);
+    if (!base) { slot.innerHTML = ''; return; }
+    var days = Number(state.ddDays) || 0;
+    var target = addDays(base, days);
+    var fromToday = daysBetween(NOW, target);
+    var text = fmtYmdKo(target) + ' (' + weekdayOf(target) + '요일)' + (holidayName(target) ? ' · ' + holidayName(target) : '');
+    ACT['dd-add-copy'] = function () { copyText(fmtDot(base) + ' ' + (days >= 0 ? '+' : '') + days + '일 = ' + text, '계산 결과를 복사했어요'); };
+    ACT['dd-add-ics'] = function () {
+      downloadIcs('dday-' + toInputValue(target) + '.ics', [{ date: target, summary: fmtDot(base) + ' +' + days + '일', description: fmtDot(base) + '부터 ' + days + '일째' }], '날짜 계산기');
+    };
+    slot.innerHTML =
+      '<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
+        '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-emerald-800"><span>' + fmtDot(base) + '</span>' + ICON('arrow-right', 'w-4 h-4') + '<span>' + (days >= 0 ? '+' : '') + days + '일</span>' + holidayBadge(target) + '</div>' +
+        '<div class="mt-1.5 text-[28px] font-black leading-tight num-nowrap text-emerald-900">' + fmtDot(target) + ' <span class="text-xl font-bold text-emerald-700">(' + weekdayOf(target) + ')</span></div>' +
+        '<div class="mt-2 flex flex-wrap items-center gap-1.5"><span class="text-sm font-semibold text-emerald-800">오늘 기준</span>' + ddayBadge(fromToday) + '<span class="text-sm font-semibold text-emerald-800">' + humanizeDir(fromToday) + '</span></div>' +
+        '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('dd-add-copy', '결과 복사', 'copy', 'primary') + btnAction('dd-add-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
+      '</div>';
+  } else {
+    var slot2 = el('dd-dday-result');
+    var target2 = parseFlexible(state.ddTarget);
+    if (!target2) { slot2.innerHTML = ''; return; }
+    var diff = daysBetween(NOW, target2);
+    var hero;
+    if (diff > 0) {
+      hero = '<div class="text-base font-bold text-emerald-700">목표일까지</div>' +
+        '<div class="mt-1 text-6xl font-black tracking-tight text-emerald-700">D-' + diff + '</div>';
+    } else if (diff === 0) {
+      hero = '<div class="text-base font-bold text-rose-600">오늘이 바로 그날!</div>' +
+        '<div class="mt-1 flex items-center justify-center gap-2 text-5xl font-black text-rose-600">D-Day ' + ICON('party-popper', 'w-8 h-8') + '</div>';
+    } else {
+      hero = '<div class="text-base font-bold text-slate-700">이미 지난 날</div>' +
+        '<div class="mt-1 text-6xl font-black tracking-tight text-slate-700">D+' + (-diff) + '</div>';
+    }
+    ACT['dd-copy'] = function () { copyText(fmtYmdKo(target2) + ' (' + weekdayOf(target2) + '요일) ' + ddayText(diff) + (holidayName(target2) ? ' · ' + holidayName(target2) : ''), 'D-Day 결과를 복사했어요'); };
+    ACT['dd-ics'] = function () {
+      downloadIcs('dday-' + toInputValue(target2) + '.ics', [{ date: target2, summary: fmtYmdKo(target2) + ' D-Day', description: 'D-Day 계산기에서 저장한 날짜' }], '날짜 계산기');
+    };
+    slot2.innerHTML =
+      '<div class="animate-fade-up mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-6 text-center">' + hero +
+        '<div class="mt-3 text-base font-bold text-slate-900">' + fmtYmdKo(target2) + ' ' + weekdayOf(target2) + '요일 ' + holidayBadge(target2) + '</div>' +
+        '<div class="mt-1 text-sm font-medium text-slate-600">오늘 ' + fmtDot(NOW) + ' 기준 · ' + humanizeDir(diff) + '</div>' +
+        '<div class="mt-4 flex flex-wrap justify-center gap-2">' + btnAction('dd-copy', '결과 복사', 'copy', 'primary') + btnAction('dd-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
+      '</div>';
+  }
+  renderIcons();
 }
-slot2.innerHTML =
-'<div class="animate-fade-up mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-6 text-center">' +
-hero +
-'<div class="mt-3 text-base font-semibold text-slate-800">' + fmtLong(target2) + '</div>' +
-'<div class="mt-1 text-sm text-slate-500">오늘 ' + fmtDot(NOW) + ' 기준 · 약 ' + humanize(diff) + '</div>' +
-'</div>';
-}
-renderIcons();
-}
+
 /* ================================================================
-* 탭 3: 만 나이 / 띠
-* ================================================================ */
+ * 13. 탭 3: 만 나이 / 띠
+ * ================================================================ */
 function updateAgeResults() {
-var slot = el('age-result');
-var birth = parseDate(state.ageBirth);
-if (!birth || birth > NOW) {
-slot.innerHTML =
-'<div class="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center">' +
-'<div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/30">' + ICON('baby', 'w-7 h-7') + '</div>' +
-'<p class="text-base font-semibold text-slate-800">생년월일을 선택하면</p>' +
-'<p class="mt-1 text-base text-slate-700">나이와 띠를 계산해 드려요 🎂</p>' +
-'</div>';
-renderIcons();
-return;
+  var slot = el('age-result');
+  var birth = parseFlexible(state.ageBirth);
+  if (!birth) {
+    slot.innerHTML = emptyHint('생년월일을 입력하거나 달력에서 골라 주세요');
+    renderIcons();
+    return;
+  }
+  if (birth > NOW) {
+    slot.innerHTML = errorCard('생년월일이 오늘보다 뒤예요. 다시 확인해 주세요.');
+    renderIcons();
+    return;
+  }
+  var manAge = getManAge(birth, NOW);
+  var yearAge = getYearAge(birth, NOW);
+  var koreanAge = getKoreanAge(birth, NOW);
+  var zodiac = getZodiacByYear(birth.getFullYear());
+  var daysAlive = daysBetween(birth, NOW);
+  var nb = nextBirthday(birth, NOW);
+  var toBirthday = daysBetween(NOW, nb);
+  var ageAtBirthday = getManAge(birth, nb);
+  var nbHoliday = holidayName(nb);
+  var feb29 = (birth.getMonth() === 1 && birth.getDate() === 29);
+  var nbText = fmtYmdKo(nb) + ' (' + weekdayOf(nb) + '요일)';
+  ACT['age-copy'] = function () {
+    copyText('만 ' + manAge + '세 (' + birth.getFullYear() + '년 ' + (birth.getMonth() + 1) + '월 ' + birth.getDate() + '일생) · ' +
+      zodiac.name + '띠 · 다음 생일 ' + nbText + ' ' + ddayText(toBirthday), '나이 정보를 복사했어요');
+  };
+  ACT['age-ics'] = function () {
+    downloadIcs('birthday-' + toInputValue(birth) + '.ics',
+      [{ date: nb, summary: '생일 (만 ' + ageAtBirthday + '세)', yearly: true, description: '생년월일 ' + toInputValue(birth) }],
+      '날짜 계산기');
+  };
+  slot.innerHTML =
+    '<div class="animate-fade-up mt-5 space-y-4">' +
+      '<div class="grid grid-cols-3 gap-2.5">' +
+        statCard('sparkles', 'emerald', '만 나이', manAge + '세') +
+        statCard('calendar', 'sky', '연 나이', yearAge + '세') +
+        statCard('heart', 'rose', '세는 나이', koreanAge + '세') +
+      '</div>' +
+      '<div class="flex items-center gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4">' +
+        '<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border text-4xl ' + zodiac.idle + '">' + zodiac.emoji + '</div>' +
+        '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-2"><span class="text-xl font-extrabold text-slate-900">' + zodiac.name + '띠</span>' + badge('amber', birth.getFullYear() + '년') + '</div>' +
+          '<div class="mt-1 text-base text-slate-700">태어난 지 <b class="text-slate-900">' + daysAlive.toLocaleString('ko-KR') + '일</b></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-4">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="text-sm font-bold text-emerald-800">다음 생일</span>' + ddayBadge(toBirthday) +
+        '</div>' +
+        '<div class="mt-1 text-xl font-extrabold text-emerald-900">' + nbText + (nbHoliday ? ' ' + badge('rose', nbHoliday) : '') + '</div>' +
+        '<div class="mt-1 text-sm font-semibold text-emerald-800">그날 만 ' + ageAtBirthday + '세 · ' + humanizeDir(toBirthday) + '</div>' +
+        (feb29 ? '<div class="mt-1 text-sm text-amber-800">2월 29일생은 평년에 2월 말일로 계산했어요.</div>' : '') +
+        '<div class="mt-3 flex flex-wrap gap-2">' + btnAction('age-copy', '복사', 'copy', 'primary') + btnAction('age-ics', '생일 .ics', 'calendar-plus') + '</div>' +
+      '</div>' +
+      '<p class="flex items-start gap-1.5 text-sm leading-relaxed text-slate-600">' +
+        ICON('info', 'w-4 h-4 mt-0.5 shrink-0') +
+        '만 나이는 생일이 지난 뒤에 한 살 올라가는 정확한 계산이고, 연 나이는 해가 바뀌면 올라가는 계산이에요. 띠는 입춘·설날이 아닌 태어난 해(양력) 기준입니다.</p>' +
+    '</div>';
+  renderIcons();
 }
-var manAge = getManAge(birth, NOW);
-var yearAge = getYearAge(birth, NOW);
-var koreanAge = getKoreanAge(birth, NOW);
-var zodiac = getZodiacByYear(birth.getFullYear());
-var ganZhi = getGanZhi(birth.getFullYear());
-var daysAlive = daysBetween(birth, NOW);
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 space-y-4">' +
-'<div class="grid grid-cols-3 gap-3">' +
-statCard('sparkles', 'emerald', '만 나이', manAge + '세') +
-statCard('calendar', 'sky', '연 나이', yearAge + '세') +
-statCard('heart', 'rose', '세는 나이', koreanAge + '세') +
-'</div>' +
-'<div class="flex items-center gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5">' +
-'<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border text-5xl ' + zodiac.idle + '">' + zodiac.emoji + '</div>' +
-'<div class="min-w-0">' +
-'<div class="flex flex-wrap items-center gap-2">' +
-'<span class="text-xl font-extrabold text-slate-900">' + zodiac.name + '띠</span>' + badge('amber', ganZhi + '년') +
-'</div>' +
-'<div class="mt-1 text-base text-slate-700">' + birth.getFullYear() + '년생 · 태어난 지 <b class="text-slate-900">' + daysAlive.toLocaleString('ko-KR') + '일</b></div>' +
-'</div></div>' +
-'<p class="flex items-start gap-1.5 text-sm leading-relaxed text-slate-500">' +
-ICON('info', 'w-3.5 h-3.5 mt-0.5 shrink-0') +
-'입춘·설날 경계가 아닌 <b>태어난 해(양력)</b>를 기준으로 띠와 나이를 계산합니다.</p>' +
-'</div>';
-renderIcons();
-}
+
 /* ================================================================
-* 탭 4: 띠별 생년/나이 대조표
-* ================================================================ */
+ * 14. 년생으로 띠·나이 찾기
+ * ================================================================ */
 function updateZodiacButtons() {
-for (var i = 0; i < ZODIACS.length; i++) {
-var z = ZODIACS[i];
-var btn = el('zz-btn-' + z.key);
-if (!btn) continue;
-var active = state.zzKey === z.key;
-btn.className = 'flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition-all duration-200 active:scale-95 ' + (active ? z.active : z.idle);
-btn.setAttribute('aria-pressed', active);
-}
+  for (var i = 0; i < ZODIACS.length; i++) {
+    var z = ZODIACS[i];
+    var btn = el('zz-btn-' + z.key);
+    if (!btn) continue;
+    var active = state.zzKey === z.key;
+    btn.className = 'flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition-all duration-200 active:scale-95 ' + (active ? z.active : z.idle);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
 }
 function updateZodiacResults() {
-updateZodiacButtons();
-var q = state.zzQuery.trim();
-// ★ 실시간 생년 검색: 4자리 년도 입력 즉시 해당 띠로 동기화
-var yearQ = /^\d{4}$/.test(q) ? parseInt(q, 10) : -1;
-var liveZodiac = null;
-if (yearQ >= CURRENT_YEAR - 100 && yearQ <= CURRENT_YEAR) {
-liveZodiac = getZodiacByYear(yearQ);
-if (state.zzKey !== liveZodiac.key) {
-state.zzKey = liveZodiac.key;
-updateZodiacButtons();
+  updateZodiacButtons();
+  var q = state.zzQuery.trim();
+  var yearQ = /^\d{4}$/.test(q) ? parseInt(q, 10) : -1;
+  var liveZodiac = null;
+  if (yearQ >= CURRENT_YEAR - 120 && yearQ <= CURRENT_YEAR) {
+    liveZodiac = getZodiacByYear(yearQ);
+    if (state.zzKey !== liveZodiac.key) { state.zzKey = liveZodiac.key; updateZodiacButtons(); }
+  }
+  var zodiac = ZODIACS[0];
+  for (var i = 0; i < ZODIACS.length; i++) { if (ZODIACS[i].key === state.zzKey) { zodiac = ZODIACS[i]; break; } }
+  var rows = buildZodiacRows(zodiac, CURRENT_YEAR);
+  var filtered = rows;
+  if (q) {
+    filtered = rows.filter(function (r) {
+      return String(r.birthYear).indexOf(q) >= 0 || String(r.yearAge) === q;
+    });
+  }
+  var latest = rows.length ? rows[0] : null;
+  var liveHtml = '';
+  if (liveZodiac) {
+    liveHtml =
+      '<div class="animate-fade-up mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">' +
+        '<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border text-4xl ' + liveZodiac.idle + '">' + liveZodiac.emoji + '</div>' +
+        '<div class="min-w-0 flex-1">' +
+          '<div class="flex flex-wrap items-center gap-1.5"><span class="text-lg font-extrabold text-slate-900">' + yearQ + '년생</span>' + badge('amber', liveZodiac.name + '띠') + badge('emerald', getGanZhi(yearQ) + '년') + '</div>' +
+          '<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-slate-700">' +
+            '<span>만 ' + (CURRENT_YEAR - yearQ - 1) + '~' + (CURRENT_YEAR - yearQ) + '세</span>' +
+            '<span>연 ' + (CURRENT_YEAR - yearQ) + '세</span>' +
+            '<span class="text-slate-600">세는 나이 ' + (CURRENT_YEAR - yearQ + 1) + '세</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+  el('zz-live').innerHTML = liveHtml;
+  el('zz-summary').innerHTML =
+    '<div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">' +
+      '<div class="flex items-center gap-2 text-base font-bold text-emerald-900">' +
+        '<span class="text-2xl leading-none">' + zodiac.emoji + '</span>' + zodiac.name + '띠 · ' + CURRENT_YEAR + '년 기준</div>' +
+      (latest ? badge('emerald', '최근 출생 ' + latest.birthYear + '년') : '') +
+    '</div>';
+  if (filtered.length) {
+    var rowsHtml = filtered.map(function (r) {
+      return '<tr class="transition-colors hover:bg-emerald-50/40">' +
+        '<td class="px-3 py-2.5 font-extrabold text-slate-900">' + r.birthYear + '<span class="text-sm font-medium text-slate-600">년</span></td>' +
+        '<td class="py-2.5 text-center"><span class="inline-flex min-w-[54px] items-center justify-center rounded-full bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-800">' + r.yearAge + '세</span></td>' +
+        '<td class="py-2.5 pr-3 text-right text-sm font-semibold text-slate-700">' + zodiac.emoji + ' ' + zodiac.name + '띠</td>' +
+        '</tr>';
+    }).join('');
+    el('zz-table').innerHTML =
+      '<div class="mt-4 max-h-96 overflow-y-auto rounded-2xl border border-slate-200">' +
+        '<table class="w-full text-base">' +
+          '<thead class="sticky top-0 z-10 bg-slate-50 text-sm text-slate-700"><tr>' +
+            '<th class="px-3 py-2.5 text-left font-bold">년생</th>' +
+            '<th class="py-2.5 text-center font-bold">연 나이</th>' +
+            '<th class="py-2.5 pr-3 text-right font-bold">띠</th>' +
+          '</tr></thead>' +
+          '<tbody class="divide-y divide-slate-100 bg-white">' + rowsHtml + '</tbody>' +
+        '</table></div>';
+  } else {
+    el('zz-table').innerHTML = '<div class="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center text-base font-semibold text-slate-700">검색 결과가 없어요</div>';
+  }
+  el('zz-note').textContent = CURRENT_YEAR + '년(올해) 기준 만 0~100세의 출생 연도를 계산합니다. 표의 나이는 연 나이이며, 만 나이는 생일이 지나야 확정되므로 연 나이보다 0~1살 적습니다.';
+  renderIcons();
 }
-}
-var zodiac = null;
-for (var i = 0; i < ZODIACS.length; i++) { if (ZODIACS[i].key === state.zzKey) { zodiac = ZODIACS[i]; break; } }
-var rows = buildZodiacRows(zodiac, CURRENT_YEAR);
-var filtered;
-if (!q) {
-filtered = rows;
-} else {
-filtered = [];
-for (var j = 0; j < rows.length; j++) {
-var r = rows[j];
-if (String(r.birthYear).indexOf(q) >= 0 || String(r.manAge) === q || String(r.yearAge) === q) filtered.push(r);
-}
-}
-var latest = rows.length > 0 ? rows[0] : null;
-// ★ 실시간 결과 카드 (입력창 바로 아래)
-var liveHtml = '';
-if (liveZodiac) {
-var gan = getGanZhi(yearQ);
-var mAge = CURRENT_YEAR - yearQ;
-var kAge = mAge + 1;
-liveHtml =
-'<div class="animate-fade-up mt-3 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">' +
-'<div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border text-4xl ' + liveZodiac.idle + '">' + liveZodiac.emoji + '</div>' +
-'<div class="min-w-0 flex-1">' +
-'<div class="flex flex-wrap items-center gap-2">' +
-'<span class="text-lg font-extrabold text-slate-900">' + yearQ + '년생</span>' +
-badge('amber', liveZodiac.name + '띠') +
-badge('emerald', gan + '년') +
-'</div>' +
-'<div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-slate-700">' +
-'<span>만 ' + mAge + '세</span>' +
-'<span>연 ' + mAge + '세</span>' +
-'<span class="text-slate-500">세는 나이 ' + kAge + '세</span>' +
-'</div>' +
-'</div>' +
-'<div class="shrink-0 text-right">' +
-'<div class="text-xs font-bold text-slate-500">세차(간지)</div>' +
-'<div class="mt-0.5 text-2xl font-black text-amber-600">' + gan + '</div>' +
-'</div>' +
-'</div>';
-}
-el('zz-live').innerHTML = liveHtml;
-el('zz-summary').innerHTML =
-'<div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">' +
-'<div class="flex items-center gap-2 text-base font-bold text-emerald-800">' +
-'<span class="text-2xl leading-none">' + zodiac.emoji + '</span>' + zodiac.name + '띠 · ' + CURRENT_YEAR + '년 기준</div>' +
-(latest ? badge('emerald', '최근 출생 ' + latest.birthYear + '년 (만 ' + latest.manAge + '세)') : '') +
-'</div>';
-if (filtered.length > 0) {
-var rowsHtml = '';
-for (var k = 0; k < filtered.length; k++) {
-var row = filtered[k];
-rowsHtml +=
-'<tr class="transition-colors hover:bg-emerald-50/40">' +
-'<td class="px-4 py-2.5 font-extrabold text-slate-900">' + row.birthYear + '<span class="ml-0.5 text-xs font-medium text-slate-500">년</span></td>' +
-'<td class="py-2.5 text-center"><span class="inline-flex min-w-[56px] items-center justify-center rounded-full bg-emerald-100 px-2 py-0.5 text-sm font-bold text-emerald-700">' + row.manAge + '세</span></td>' +
-'<td class="py-2.5 text-center text-slate-800">' + row.yearAge + '세</td>' +
-'<td class="py-2.5 pr-4 text-right"><span class="text-sm font-semibold text-slate-800">' + zodiac.emoji + ' ' + zodiac.name + '띠</span></td>' +
-'</tr>';
-}
-el('zz-table').innerHTML =
-'<div class="mt-4 max-h-96 overflow-y-auto rounded-2xl border border-slate-200">' +
-'<table class="w-full text-base">' +
-'<thead class="sticky top-0 z-10 bg-slate-50 text-sm text-slate-700">' +
-'<tr>' +
-'<th class="px-4 py-2.5 text-left font-bold">년생</th>' +
-'<th class="py-2.5 text-center font-bold">만 나이</th>' +
-'<th class="py-2.5 text-center font-bold">연 나이</th>' +
-'<th class="py-2.5 pr-4 text-right font-bold">띠</th>' +
-'</tr></thead>' +
-'<tbody class="divide-y divide-slate-100 bg-white">' + rowsHtml + '</tbody>' +
-'</table></div>';
-} else {
-el('zz-table').innerHTML =
-'<div class="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center text-base text-slate-700">검색 결과가 없습니다 🕵️</div>';
-}
-renderIcons();
-}
+
 /* ================================================================
-* 탭 5: 전역일 계산기
-* ================================================================ */
+ * 15. 탭 5: 전역일
+ * ================================================================ */
 function updateBranchButtons() {
-for (var i = 0; i < BRANCHES.length; i++) {
-var b = BRANCHES[i];
-var btn = el('mil-btn-' + b.key);
-if (!btn) continue;
-var active = state.milBranch === b.key;
-btn.className = 'flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + (active ? b.active : b.idle);
-btn.setAttribute('aria-pressed', active);
-}
+  for (var i = 0; i < BRANCHES.length; i++) {
+    var b = BRANCHES[i];
+    var btn = el('mil-btn-' + b.key);
+    if (!btn) continue;
+    var active = state.milBranch === b.key;
+    btn.className = 'flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + (active ? b.active : b.idle);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  }
 }
 function updateMilitaryResults() {
-updateBranchButtons();
-var enlist = parseDate(state.milDate);
-var slot = el('mil-result');
-if (!enlist) { slot.innerHTML = ''; return; }
-var branch = null;
-for (var i = 0; i < BRANCHES.length; i++) { if (BRANCHES[i].key === state.milBranch) { branch = BRANCHES[i]; break; } }
-var discharge = addMonthsSafe(enlist, branch.months);
-var total = Math.max(1, daysBetween(enlist, discharge));
-var served = Math.max(0, daysBetween(enlist, NOW));
-var remaining = daysBetween(NOW, discharge);
-var pct = Math.min(100, Math.max(0, Math.round((served / total) * 100)));
-var status = NOW < enlist ? 'before' : (NOW >= discharge ? 'done' : 'serving');
-var mainHtml;
-if (status === 'done') {
-mainHtml =
-'<div class="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
-'<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/30">' + ICON('party-popper', 'w-6 h-6') + '</div>' +
-'<div>' +
-'<div class="text-xl font-extrabold text-emerald-700">전역 완료! 🎉</div>' +
-'<div class="text-base text-emerald-600">' + fmtLong(discharge) + '에 전역하셨어요.</div>' +
-'</div></div>';
-} else {
-mainHtml =
-'<div class="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5">' +
-'<div class="flex items-center justify-between">' +
-'<span class="text-sm font-bold text-slate-700">전역 예정일</span>' +
-(status === 'before' ? badge('sky', '입대 전') : badge('emerald', '복무 중')) +
-'</div>' +
-'<div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">' +
-'<span class="text-4xl font-black tracking-tight text-slate-900">' + fmtDot(discharge) + '</span>' +
-'<span class="text-base font-semibold text-slate-700">(' + weekdayOf(discharge) + ')</span>' +
-(status === 'serving' ? badge('emerald', 'D-' + remaining) : '') +
-'</div>' +
-'<div class="mt-4">' +
-'<div class="mb-1.5 flex items-center justify-between text-sm font-bold">' +
-'<span class="text-slate-700">복무 진행률</span>' +
-'<span class="text-emerald-600">' + pct + '%</span>' +
-'</div>' +
-'<div class="h-4 w-full overflow-hidden rounded-full bg-slate-100">' +
-'<div class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 transition-all duration-700" style="width:' + pct + '%"></div>' +
-'</div>' +
-(status === 'before' ? '<p class="mt-1.5 text-sm text-slate-500">아직 입대 전이에요. 입대일부터 진행률이 계산됩니다.</p>' : '') +
-'</div></div>';
+  updateBranchButtons();
+  var slot = el('mil-result');
+  var enlist = parseFlexible(state.milDate);
+  if (!enlist) { slot.innerHTML = ''; return; }
+  var branch = BRANCHES[0];
+  for (var i = 0; i < BRANCHES.length; i++) { if (BRANCHES[i].key === state.milBranch) { branch = BRANCHES[i]; break; } }
+  var rawDischarge = addMonthsSafe(enlist, branch.months);
+  var clamped = rawDischarge.getDate() !== enlist.getDate();
+  var discharge = addDays(rawDischarge, -1); // 입대일이 복무 1일째
+  var total = Math.max(1, daysBetween(enlist, discharge) + 1);
+  var served = 0;
+  if (NOW >= enlist) served = Math.min(total, daysBetween(enlist, NOW) + 1);
+  var pct = Math.min(100, Math.max(0, Math.round((served / total) * 100)));
+  var remaining = daysBetween(NOW, discharge);
+  var status = NOW < enlist ? 'before' : (NOW < discharge ? 'serving' : (NOW.getTime() === discharge.getTime() ? 'today' : 'done'));
+  var mainHtml;
+  if (status === 'done') {
+    mainHtml =
+      '<div class="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
+        '<div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/30">' + ICON('party-popper', 'w-6 h-6') + '</div>' +
+        '<div><div class="text-xl font-extrabold text-emerald-800">전역 완료! 🎉</div>' +
+        '<div class="text-base font-semibold text-emerald-800/90">' + fmtLong(discharge) + '에 전역했어요.</div></div>' +
+      '</div>';
+  } else {
+    mainHtml =
+      '<div class="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-5">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="text-sm font-bold text-slate-700">전역 예정일</span>' +
+          (status === 'before' ? badge('sky', '입대 전') : status === 'today' ? badge('rose', '오늘 전역') : badge('emerald', '복무 중')) +
+        '</div>' +
+        '<div class="mt-1 flex flex-wrap items-baseline gap-x-2">' +
+          '<span class="text-[28px] font-black leading-tight num-nowrap text-slate-900">' + fmtDot(discharge) + '</span>' +
+          '<span class="text-base font-semibold text-slate-700">(' + weekdayOf(discharge) + ')</span>' +
+        '</div>' +
+        '<div class="mt-2 flex flex-wrap items-center gap-1.5">' +
+          (status === 'serving' || status === 'today' ? ddayBadge(remaining) : '') +
+          holidayBadge(discharge) +
+        '</div>' +
+        '<div class="mt-4">' +
+          '<div class="mb-1.5 flex items-center justify-between text-sm font-bold"><span class="text-slate-700">복무 진행률</span><span class="text-emerald-700">' + pct + '%</span></div>' +
+          '<div class="h-4 w-full overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 transition-all duration-700" style="width:' + pct + '%"></div></div>' +
+          (status === 'before' ? '<p class="mt-1.5 text-sm text-slate-600">아직 입대 전이에요. 입대일부터 진행률이 계산됩니다.</p>' : '') +
+        '</div>' +
+      '</div>';
+  }
+  var afterDays = daysBetween(discharge, NOW);
+  var servedLabel = status === 'done' || status === 'today' ? '복무일' : '경과일';
+  var servedValue = status === 'done' || status === 'today' ? total : served;
+  ACT['mil-copy'] = function () {
+    copyText(branch.name + ' 입대 ' + fmtDot(enlist) + ' · 전역 ' + fmtYmdKo(discharge) + ' (' + weekdayOf(discharge) + '요일) · 총 ' + total + '일', '전역일을 복사했어요');
+  };
+  ACT['mil-ics'] = function () {
+    downloadIcs('discharge-' + toInputValue(discharge) + '.ics', [{ date: discharge, summary: branch.name + ' 전역일', description: fmtDot(enlist) + ' 입대 · 복무 ' + total + '일' }], '날짜 계산기');
+  };
+  slot.innerHTML =
+    '<div class="animate-fade-up mt-5 space-y-4">' + mainHtml +
+      '<div class="grid grid-cols-3 gap-2.5">' +
+        statCard('calendar', 'sky', '총 복무일', total.toLocaleString('ko-KR'), '일') +
+        statCard('timer', 'emerald', servedLabel, servedValue.toLocaleString('ko-KR'), '일') +
+        statCard('clock', afterDays > 0 ? 'rose' : 'amber', afterDays > 0 ? '전역 후' : '남은 일수', Math.abs(status === 'before' ? daysBetween(NOW, discharge) : remaining).toLocaleString('ko-KR'), '일') +
+      '</div>' +
+      '<div class="flex flex-wrap gap-2">' + btnAction('mil-copy', '결과 복사', 'copy', 'primary') + btnAction('mil-ics', '전역일 .ics', 'calendar-plus') + '</div>' +
+      (clamped ? '<p class="text-sm leading-relaxed text-amber-800">입대일이 그 달의 마지막 날이라 복무기간의 같은 날이 없는 달이 있어요. 부대 안내와 하루 차이날 수 있습니다.</p>' : '') +
+    '</div>';
+  renderIcons();
 }
-slot.innerHTML =
-'<div class="animate-fade-up mt-5 space-y-4">' + mainHtml +
-'<div class="grid grid-cols-3 gap-3">' +
-statCard('calendar', 'sky', '총 복무일', total.toLocaleString('ko-KR'), '일') +
-statCard('timer', 'emerald', '경과일', served.toLocaleString('ko-KR'), '일') +
-statCard('clock', remaining < 0 ? 'rose' : 'amber', remaining < 0 ? '전역 후 일수' : '남은 일수', Math.abs(remaining).toLocaleString('ko-KR'), '일') +
-'</div></div>';
-renderIcons();
-}
-/* ================================================================
-* 탭 전환
-* ================================================================ */
-var TAB_ACTIVE = 'flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 transition-all duration-200 active:scale-95 bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-md shadow-emerald-500/30';
-var TAB_INACTIVE = 'flex flex-col items-center gap-1 rounded-xl px-1 py-2.5 transition-all duration-200 active:scale-95 text-slate-700 hover:bg-slate-100 hover:text-slate-900';
-function switchTab(key) {
-state.tab = key;
-closeDatepicker();
-// [수정] 기존 '.tab-btn' 선택자는 switchTab이 className을 통째로 교체하기 때문에
-// 최초 1회 이후 '.tab-btn' 요소가 0개가 되어 클릭해도 활성 하이라이트가 적용되지 않았습니다.
-// data-tab 속성으로 찾도록 바꿔 5개 탭 모두 클릭 즉시 초록색 하이라이트가 적용됩니다.
-var tabButtons = document.querySelectorAll('[data-tab]');
-for (var i = 0; i < tabButtons.length; i++) {
-var btn = tabButtons[i];
-var active = btn.dataset.tab === key;
-btn.className = active ? TAB_ACTIVE : TAB_INACTIVE;
-btn.setAttribute('aria-selected', active);
-}
-var panels = document.querySelectorAll('.tab-panel');
-for (var j = 0; j < panels.length; j++) {
-var panel = panels[j];
-var show = panel.id === 'panel-' + key;
-if (show) {
-panel.classList.remove('hidden');
-panel.classList.remove('animate-fade-up');
-void panel.offsetWidth; // 애니메이션 재실행
-panel.classList.add('animate-fade-up');
-} else {
-panel.classList.add('hidden');
-}
-}
-}
-/* ================================================================
-* 초기화
-* ================================================================ */
-function init() {
-// 오늘 정보
-var yz = getZodiacByYear(CURRENT_YEAR);
-el('today-chip').textContent = '오늘 ' + fmtLong(NOW) + ' · ' + yz.emoji + ' ' + yz.name + '띠해 (' + getGanZhi(CURRENT_YEAR) + '년)';
 
-// 초기 입력값 (날짜 입력창은 빈 값 + 플레이스홀더 상태)
-el('dd-days').value = state.ddDays;
-el('zz-query').placeholder = CURRENT_YEAR + '년 기준 년생·나이 검색 (예: 1996)';
-el('zz-note').textContent = CURRENT_YEAR + '년(올해)을 기준으로 만 0세 ~ 100세의 출생 연도를 계산합니다. 띠는 태어난 해(양력) 기준입니다. 4자리 생년(예: 1988)을 입력하면 바로 아래 카드에서 띠·나이·세차를 확인할 수 있어요.';
-
-buildZodiacGrid();
-buildBranchGrid();
-bindEvents();
-updateSolarResults();
-switchTab('solar');
-renderIcons();
+/* ================================================================
+ * 16. 탭 4: 기념일 저장
+ * ================================================================ */
+var ANNIV_KEY = 'date-anniv-v1';
+var ANNIVS = [];
+var anniForm = { editingId: null, calendar: 'solar' };
+function loadAnnivs() {
+  try {
+    var raw = localStorage.getItem(ANNIV_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (x) {
+      return x && typeof x.id === 'string' && typeof x.title === 'string' && typeof x.date === 'string' &&
+        (x.calendar === 'solar' || x.calendar === 'lunar');
+    });
+  } catch (e) { return []; }
 }
+function saveAnnivs() {
+  try { localStorage.setItem(ANNIV_KEY, JSON.stringify(ANNIVS)); }
+  catch (e) { toast('저장 공간을 쓸 수 없어 저장하지 못했어요'); }
+}
+function nextOccurrence(item, from) {
+  from = from || NOW;
+  var base = parseDate(item.date);
+  if (!base) return null;
+  var ly = base.getFullYear(), lm = base.getMonth() + 1, ld = base.getDate();
+  if (item.calendar === 'lunar') {
+    if (item.repeat === 'once') {
+      var r0 = lunarToSolarSafe(ly, lm, ld, !!item.leap);
+      return r0 ? { date: r0.date, fallback: r0.fallback, leap: !r0.fallback && !!item.leap, lunarYear: ly } : null;
+    }
+    var list = lunarUpcoming(ly, lm, ld, !!item.leap, 1, from);
+    if (!list.length) return null;
+    return { date: list[0].date, fallback: list[0].fallback, leap: !list[0].fallback && !!item.leap, lunarYear: list[0].lunarYear };
+  }
+  if (item.repeat === 'once') {
+    return { date: base, fallback: false, leap: false, lunarYear: null };
+  }
+  for (var y = from.getFullYear(); y <= from.getFullYear() + 3; y++) {
+    var d = birthdayInYear(lm, ld, y);
+    if (d >= from) return { date: d, fallback: false, leap: false, lunarYear: null };
+  }
+  return null;
+}
+function sortedAnnivs() {
+  var rows = ANNIVS.map(function (item) {
+    var next = nextOccurrence(item);
+    return { item: item, next: next, diff: next ? daysBetween(NOW, next.date) : 999999 };
+  });
+  rows.sort(function (a, b) {
+    var ka = a.diff >= 0 ? a.diff : 1000000 + (-a.diff);
+    var kb = b.diff >= 0 ? b.diff : 1000000 + (-b.diff);
+    return ka - kb;
+  });
+  return rows;
+}
+function anniDateLabel(item) {
+  var base = parseDate(item.date);
+  if (!base) return '';
+  if (item.calendar === 'lunar') return lunarLabel(base.getFullYear(), base.getMonth() + 1, base.getDate(), !!item.leap);
+  return fmtYmdKo(base);
+}
+function itemEvents(item, years) {
+  var events = [];
+  years = years || 5;
+  if (item.calendar === 'lunar' && item.repeat !== 'once') {
+    var base = parseDate(item.date);
+    var list = lunarUpcoming(base.getFullYear(), base.getMonth() + 1, base.getDate(), !!item.leap, years, TODAY_FOR_ICS());
+    list.forEach(function (u) {
+      events.push({
+        date: u.date,
+        summary: item.title + (u.fallback ? ' (음력, 윤달 없음→평달)' : ''),
+        description: anniDateLabel(item) + (item.repeat !== 'once' ? ' · 매년 반복' : '')
+      });
+    });
+    return events;
+  }
+  var n = nextOccurrence(item, TODAY_FOR_ICS());
+  if (!n) return events;
+  events.push({ date: n.date, summary: item.title, yearly: item.repeat !== 'once', description: anniDateLabel(item) });
+  return events;
+}
+function TODAY_FOR_ICS() { return new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate()); }
+function renderAnnivs() {
+  var list = el('anni-list');
+  if (!list) return;
+  el('anni-count').textContent = ANNIVS.length ? ANNIVS.length + '개' : '0개';
+  if (!ANNIVS.length) {
+    list.innerHTML = '<div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-center">' +
+      '<p class="text-base font-semibold text-slate-800">아직 저장한 기념일이 없어요</p>' +
+      '<p class="mt-1 text-sm text-slate-600">생일·결혼기념일을 저장하면 D-Day와 음력 생일 환산을 보여드려요.</p></div>';
+    renderIcons();
+    return;
+  }
+  var rows = sortedAnnivs();
+  list.innerHTML = rows.map(function (r) {
+    var item = r.item;
+    var next = r.next;
+    var id = item.id;
+    var nextText = next ? fmtYmdKo(next.date) + ' (' + weekdayOf(next.date) + '요일)' : '날짜 확인 필요';
+    var holiday = next ? holidayName(next.date) : '';
+    var lunarInfo = '';
+    if (next) {
+      try {
+        var l = solarToLunar(next.date.getFullYear(), next.date.getMonth() + 1, next.date.getDate());
+        lunarInfo = '음력 ' + l.year + '년 ' + (l.isLeap ? '윤' : '') + l.month + '월 ' + l.day + '일';
+      } catch (e) {}
+    }
+    var tags = [];
+    tags.push(item.calendar === 'lunar' ? badge('amber', '음력') : badge('sky', '양력'));
+    if (item.calendar === 'lunar' && item.leap) tags.push(badge('amber', '윤달'));
+    tags.push(item.repeat === 'once' ? badge('slate', '한 번만') : badge('emerald', '매년'));
+    if (next && next.fallback) tags.push(badge('rose', '윤달 없음→평달'));
+    var yearsHtml = '';
+    if (item.calendar === 'lunar' && item.repeat !== 'once') {
+      var base = parseDate(item.date);
+      var up = lunarUpcoming(base.getFullYear(), base.getMonth() + 1, base.getDate(), !!item.leap, 5, NOW);
+      if (up.length) {
+        yearsHtml = '<details class="mt-3"><summary class="cursor-pointer text-sm font-bold text-slate-700">앞으로 5년 양력 날짜 보기</summary>' +
+          '<ul class="mt-2 space-y-1 text-sm font-semibold text-slate-700">' +
+          up.map(function (u) {
+            return '<li>' + u.lunarYear + '년 · ' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')' + (u.fallback ? ' · 윤달 없어 평달' : '') + '</li>';
+          }).join('') + '</ul></details>';
+      }
+    }
+    ACT['ani-' + id + '-ics'] = function () { downloadIcs(slugify(item.title) + '.ics', itemEvents(item, 6), item.title); };
+    ACT['ani-' + id + '-copy'] = function () {
+      copyText(item.title + ': ' + nextText + (holiday ? ' · ' + holiday : '') + (next ? ' ' + ddayText(r.diff) : ''), '기념일을 복사했어요');
+    };
+    ACT['ani-' + id + '-edit'] = function () { startEditAnniv(id); };
+    ACT['ani-' + id + '-del'] = function () { deleteAnniv(id); };
+    return '<div class="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">' +
+      '<div class="flex items-start justify-between gap-3">' +
+        '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-1.5"><span class="text-lg font-extrabold text-slate-900">' + esc(item.title) + '</span>' + tags.join('') + '</div>' +
+          '<div class="mt-1.5 break-keep text-base font-bold text-slate-900">' + nextText + (holiday ? ' ' + badge('rose', esc(holiday)) : '') + '</div>' +
+          '<div class="mt-0.5 text-sm font-medium text-slate-600">' + anniDateLabel(item) + (lunarInfo && item.calendar === 'solar' ? ' · ' + lunarInfo : '') + '</div>' +
+        '</div>' +
+        '<div class="shrink-0 text-right">' + (next ? ddayBadge(r.diff) : '') +
+          (next ? '<div class="mt-1 text-sm font-semibold text-slate-600">' + humanizeDir(r.diff) + '</div>' : '') + '</div>' +
+      '</div>' +
+      yearsHtml +
+      '<div class="mt-3 flex flex-wrap gap-2">' +
+        btnAction('ani-' + id + '-ics', '.ics', 'calendar-plus') +
+        btnAction('ani-' + id + '-copy', '복사', 'copy') +
+        btnAction('ani-' + id + '-edit', '수정', 'pencil') +
+        btnAction('ani-' + id + '-del', '삭제', 'trash-2') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  renderIcons();
+}
+function showAnnivForm(show) {
+  var card = el('anni-form-card');
+  card.classList.toggle('hidden', !show);
+  if (show) {
+    renderIcons();
+    setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }
+}
+function resetAnnivForm() {
+  anniForm.editingId = null;
+  anniForm.calendar = 'solar';
+  el('an-title').value = '';
+  el('an-date').value = toInputValue(today());
+  el('an-leap').checked = false;
+  el('an-repeat').checked = true;
+  el('anni-form-title').textContent = '기념일 추가';
+  el('an-save-label').textContent = '저장';
+  updateSegmented('an-cal', 'solar');
+  el('an-leap-wrap').style.display = 'none';
+  updateAnnivFormPreview();
+}
+function startEditAnniv(id) {
+  var item = null;
+  for (var i = 0; i < ANNIVS.length; i++) if (ANNIVS[i].id === id) item = ANNIVS[i];
+  if (!item) return;
+  anniForm.editingId = id;
+  anniForm.calendar = item.calendar;
+  el('an-title').value = item.title;
+  el('an-date').value = item.date;
+  el('an-leap').checked = !!item.leap;
+  el('an-repeat').checked = item.repeat !== 'once';
+  el('anni-form-title').textContent = '기념일 수정';
+  el('an-save-label').textContent = '수정 저장';
+  updateSegmented('an-cal', item.calendar);
+  el('an-leap-wrap').style.display = item.calendar === 'lunar' ? 'flex' : 'none';
+  updateAnnivFormPreview();
+  showAnnivForm(true);
+}
+function updateAnnivFormPreview() {
+  var slot = el('an-preview');
+  if (!slot) return;
+  var raw = el('an-date').value;
+  var leap = el('an-leap').checked;
+  var repeat = el('an-repeat').checked;
+  var cal = anniForm.calendar;
+  if (cal === 'lunar') {
+    var l = parseLunarYmd(raw);
+    if (!l) { slot.innerHTML = '<p class="text-sm font-medium text-slate-600">음력 날짜를 입력해 주세요 (예: 1995-05-20)</p>'; return; }
+    var up = lunarUpcoming(l.y, l.m, l.d, leap, 5, repeat ? NOW : new Date(1900, 0, 1));
+    if (!up.length) { slot.innerHTML = '<p class="text-sm font-medium text-rose-700">이 음력 날짜는 찾을 수 없어요. 윤달 표시를 확인해 주세요.</p>'; return; }
+    var first = up[0];
+    slot.innerHTML = '<div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">' +
+      '<div class="text-sm font-bold text-emerald-900">양력으로는 ' + fmtYmdKo(first.date) + ' (' + weekdayOf(first.date) + ')</div>' +
+      (repeat ? '<ul class="mt-1.5 space-y-0.5 text-sm font-semibold text-emerald-900/90">' + up.map(function (u) {
+        return '<li>' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')' + (u.fallback ? ' · 윤달 없어 평달' : '') + '</li>';
+      }).join('') + '</ul>' : '') +
+      (up.some(function (u) { return u.fallback; }) ? '<div class="mt-1 text-sm text-amber-800">윤달이 없는 해는 평달로 계산했어요.</div>' : '') +
+      '</div>';
+  } else {
+    var d = parseFlexible(raw);
+    if (!d) { slot.innerHTML = '<p class="text-sm font-medium text-slate-600">날짜를 입력해 주세요 (예: 1995-05-20)</p>'; return; }
+    var tryLunar = '';
+    try {
+      var sl = solarToLunar(d.getFullYear(), d.getMonth() + 1, d.getDate());
+      tryLunar = lunarLabel(sl.year, sl.month, sl.day, sl.isLeap);
+    } catch (e) {}
+    slot.innerHTML = '<div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">' +
+      '<div class="text-sm font-bold text-emerald-900">' + fmtYmdKo(d) + ' (' + weekdayOf(d) + ')' + (holidayName(d) ? ' · ' + esc(holidayName(d)) : '') + '</div>' +
+      (tryLunar ? '<div class="mt-1 text-sm font-semibold text-emerald-900/90">' + tryLunar + '</div>' : '') +
+      '</div>';
+  }
+}
+function saveAnniv() {
+  var title = el('an-title').value.trim();
+  var raw = el('an-date').value.trim();
+  if (!title) { toast('이름을 입력해 주세요'); el('an-title').focus(); return; }
+  var dateVal, leap = false;
+  if (anniForm.calendar === 'lunar') {
+    var l = parseLunarYmd(raw);
+    if (!l) { toast('음력 날짜를 확인해 주세요'); el('an-date').focus(); return; }
+    dateVal = l.y + '-' + pad2(l.m) + '-' + pad2(l.d);
+    leap = el('an-leap').checked;
+    if (!lunarToSolarSafe(l.y, l.m, l.d, leap)) { toast('그 음력 날짜는 없어요. 윤달 표시를 확인해 주세요'); return; }
+  } else {
+    var d = parseFlexible(raw);
+    if (!d) { toast('날짜를 확인해 주세요'); el('an-date').focus(); return; }
+    dateVal = toInputValue(d);
+  }
+  var repeat = el('an-repeat').checked ? 'yearly' : 'once';
+  if (anniForm.editingId) {
+    for (var i = 0; i < ANNIVS.length; i++) {
+      if (ANNIVS[i].id === anniForm.editingId) {
+        ANNIVS[i].title = title; ANNIVS[i].date = dateVal; ANNIVS[i].calendar = anniForm.calendar;
+        ANNIVS[i].leap = leap; ANNIVS[i].repeat = repeat;
+      }
+    }
+    toast('기념일을 수정했어요');
+  } else {
+    ANNIVS.push({
+      id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      title: title, date: dateVal, calendar: anniForm.calendar, leap: leap, repeat: repeat,
+      createdAt: new Date().toISOString()
+    });
+    toast('기념일을 저장했어요');
+  }
+  saveAnnivs();
+  renderAnnivs();
+  showAnnivForm(false);
+  resetAnnivForm();
+}
+function deleteAnniv(id) {
+  var item = null;
+  for (var i = 0; i < ANNIVS.length; i++) if (ANNIVS[i].id === id) item = ANNIVS[i];
+  if (!item) return;
+  if (!window.confirm('"' + item.title + '" 기념일을 삭제할까요?')) return;
+  ANNIVS = ANNIVS.filter(function (x) { return x.id !== id; });
+  saveAnnivs();
+  renderAnnivs();
+  toast('삭제했어요');
+}
+function exportAllAnnivs() {
+  if (!ANNIVS.length) { toast('저장한 기념일이 없어요'); return; }
+  var events = [];
+  ANNIVS.forEach(function (item) { events = events.concat(itemEvents(item, 10)); });
+  downloadIcs('anniversaries.ics', events, '날짜 계산기 기념일');
+}
+
+/* ================================================================
+ * 17. 오늘 / 새로고침
+ * ================================================================ */
+function updateTodayChip() {
+  var yz = getZodiacByYear(CURRENT_YEAR);
+  el('today-chip').textContent = '오늘 ' + fmtLong(NOW) + ' · ' + yz.emoji + ' ' + yz.name + '띠해';
+}
+function refreshNow() {
+  var t = today();
+  if (t.getTime() === NOW.getTime()) return;
+  NOW = t;
+  CURRENT_YEAR = NOW.getFullYear();
+  updateTodayChip();
+  updateAll();
+}
+function updateAll() {
+  updateSolarResults();
+  updateDdayResults();
+  updateAgeResults();
+  updateZodiacResults();
+  updateMilitaryResults();
+  renderAnnivs();
+  var q = el('zz-query');
+  if (q) q.placeholder = CURRENT_YEAR + '년 기준 년생 검색 (예: 1996)';
+}
+
+/* ================================================================
+ * 18. 초기화 / 이벤트
+ * ================================================================ */
 function buildZodiacGrid() {
-var h = '';
-for (var i = 0; i < ZODIACS.length; i++) {
-var z = ZODIACS[i];
-h += '<button type="button" id="zz-btn-' + z.key + '" data-zkey="' + z.key + '" class="flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition-all duration-200 active:scale-95 ' + z.idle + '">' +
-'<span class="text-3xl leading-none">' + z.emoji + '</span>' +
-'<span class="text-sm font-bold leading-none">' + z.name + '</span>' +
-'</button>';
-}
-el('zz-grid').innerHTML = h;
+  el('zz-grid').innerHTML = ZODIACS.map(function (z) {
+    return '<button type="button" id="zz-btn-' + z.key + '" data-zkey="' + z.key + '" aria-pressed="false" class="flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2.5 transition-all duration-200 active:scale-95 ' + z.idle + '">' +
+      '<span class="text-3xl leading-none">' + z.emoji + '</span>' +
+      '<span class="text-sm font-bold leading-none">' + z.name + '</span></button>';
+  }).join('');
 }
 function buildBranchGrid() {
-var h = '';
-for (var i = 0; i < BRANCHES.length; i++) {
-var b = BRANCHES[i];
-h += '<button type="button" id="mil-btn-' + b.key + '" data-bkey="' + b.key + '" class="flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + b.idle + '">' +
-ICON(b.icon, 'w-5 h-5') +
-'<span class="text-base font-extrabold leading-none">' + b.name + '</span>' +
-'<span class="text-xs font-semibold opacity-80">' + b.desc + '</span>' +
-'</button>';
-}
-el('mil-grid').innerHTML = h;
+  el('mil-grid').innerHTML = BRANCHES.map(function (b) {
+    return '<button type="button" id="mil-btn-' + b.key + '" data-bkey="' + b.key + '" aria-pressed="false" class="flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + b.idle + '">' +
+      ICON(b.icon, 'w-5 h-5') +
+      '<span class="text-base font-extrabold leading-none">' + b.name + '</span>' +
+      '<span class="text-sm font-semibold opacity-80">' + b.desc + '</span></button>';
+  }).join('');
 }
 function bindEvents() {
-// 상단 탭
-var tabBtns = document.querySelectorAll('[data-tab]');
-for (var i = 0; i < tabBtns.length; i++) {
-(function (btn) {
-btn.addEventListener('click', function () { switchTab(btn.dataset.tab); });
-})(tabBtns[i]);
+  var i;
+  var tabBtns = document.querySelectorAll('[data-tab]');
+  for (i = 0; i < tabBtns.length; i++) {
+    (function (btn) { btn.addEventListener('click', function () { switchTab(btn.dataset.tab); }); })(tabBtns[i]);
+  }
+  var segBtns = document.querySelectorAll('[data-seg]');
+  for (i = 0; i < segBtns.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var group = btn.dataset.seg, value = btn.dataset.value;
+        if (group === 'sl-mode') { state.slMode = value; updateSolarResults(); }
+        else if (group === 'dd-mode') { state.ddMode = value; updateDdayResults(); }
+        else if (group === 'an-cal') {
+          anniForm.calendar = value;
+          updateSegmented('an-cal', value);
+          el('an-leap-wrap').style.display = value === 'lunar' ? 'flex' : 'none';
+          updateAnnivFormPreview();
+        }
+      });
+    })(segBtns[i]);
+  }
+  var chips = document.querySelectorAll('[data-days]');
+  for (i = 0; i < chips.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        state.ddDays = Number(btn.dataset.days);
+        el('dd-days').value = state.ddDays;
+        updateDdayResults();
+      });
+    })(chips[i]);
+  }
+  var zkeys = document.querySelectorAll('[data-zkey]');
+  for (i = 0; i < zkeys.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        state.zzKey = btn.dataset.zkey;
+        if (/^\d{4}$/.test(state.zzQuery)) state.zzQuery = '';
+        el('zz-query').value = state.zzQuery;
+        updateZodiacResults();
+      });
+    })(zkeys[i]);
+  }
+  var bkeys = document.querySelectorAll('[data-bkey]');
+  for (i = 0; i < bkeys.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () { state.milBranch = btn.dataset.bkey; updateMilitaryResults(); });
+    })(bkeys[i]);
+  }
+  var triggers = document.querySelectorAll('[data-date-trigger]');
+  for (i = 0; i < triggers.length; i++) {
+    (function (btn) { btn.addEventListener('click', function () { toggleDatepicker(btn.dataset.dateTrigger); }); })(triggers[i]);
+  }
+  var resets = document.querySelectorAll('[data-reset-for]');
+  for (i = 0; i < resets.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.dataset.resetFor;
+        el(id).value = '';
+        if (DATE_COMMITS[id]) DATE_COMMITS[id]('');
+        toggleResetBtn(id, false);
+        if (id === 'an-date') updateAnnivFormPreview();
+      });
+    })(resets[i]);
+  }
+  el('sl-today').addEventListener('click', function () {
+    var v = toInputValue(today());
+    el('sl-date').value = v;
+    state.slDate = v;
+    updateSolarResults();
+    toggleResetBtn('sl-date', true);
+  });
+
+  // ★ 더할 일수 직접 입력
+  el('dd-days').addEventListener('input', function (e) {
+    var n = Number(e.target.value);
+    state.ddDays = isNaN(n) ? 0 : n;
+    updateDdayResults();
+  });
+
+  // ★ 윤달 체크박스
+  el('sl-leap').addEventListener('change', function (e) {
+    state.slLeap = e.target.checked;
+    updateSolarResults();
+  });
+  el('an-leap').addEventListener('change', updateAnnivFormPreview);
+  el('an-repeat').addEventListener('change', updateAnnivFormPreview);
+
+  el('zz-query').addEventListener('input', function (e) {
+    state.zzQuery = e.target.value;
+    updateZodiacResults();
+  });
+
+  bindDateInput('sl-date', function (v) { if (!isLunarField('sl-date')) state.slDate = v; else state.slDate = v; updateSolarResults(); });
+  bindDateInput('dd-base', function (v) { state.ddBase = v; updateDdayResults(); });
+  bindDateInput('dd-target', function (v) { state.ddTarget = v; updateDdayResults(); });
+  bindDateInput('age-birth', function (v) { state.ageBirth = v; updateAgeResults(); });
+  bindDateInput('mil-date', function (v) { state.milDate = v; updateMilitaryResults(); });
+  bindDateInput('an-date', function () { updateAnnivFormPreview(); });
+
+  // 기념일
+  el('anni-add-btn').addEventListener('click', function () { resetAnnivForm(); showAnnivForm(true); });
+  el('an-cancel').addEventListener('click', function () { showAnnivForm(false); resetAnnivForm(); });
+  el('an-save').addEventListener('click', saveAnniv);
+  el('anni-export').addEventListener('click', exportAllAnnivs);
+
+  // ★ 달력 바깥 클릭: composedPath 기반 (아이콘 교체로 target이 분리돼도 안전)
+  document.addEventListener('click', function (e) {
+    if (!DPK) return;
+    var path = (e.composedPath && e.composedPath()) || [];
+    for (var k = 0; k < path.length; k++) { if (path[k] === DPK_EL) return; }
+    for (var t = 0; t < path.length; t++) {
+      var node = path[t];
+      if (node && node.dataset && node.dataset.dateTrigger) return;
+    }
+    closeDatepicker();
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && DPK) closeDatepicker();
+  });
+  window.addEventListener('scroll', function () { if (DPK) positionDpk(); }, true);
+  window.addEventListener('resize', function () { if (DPK) positionDpk(); });
+  window.addEventListener('focus', refreshNow);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNow(); });
 }
-// 세그먼트 (양/음력 모드, 날짜 모드)
-var segBtns = document.querySelectorAll('[data-seg]');
-for (var j = 0; j < segBtns.length; j++) {
-(function (btn) {
-btn.addEventListener('click', function () {
-var group = btn.dataset.seg;
-var value = btn.dataset.value;
-if (group === 'sl-mode') { state.slMode = value; updateSolarResults(); }
-else { state.ddMode = value; updateDdayResults(); }
-});
-})(segBtns[j]);
-}
-// D-Day 프리셋 칩
-var chips = document.querySelectorAll('[data-days]');
-for (var k = 0; k < chips.length; k++) {
-(function (btn) {
-btn.addEventListener('click', function () {
-state.ddDays = Number(btn.dataset.days);
-updateDdayResults();
-});
-})(chips[k]);
-}
-// 띠 버튼
-var zkeys = document.querySelectorAll('[data-zkey]');
-for (var a = 0; a < zkeys.length; a++) {
-(function (btn) {
-btn.addEventListener('click', function () {
-state.zzKey = btn.dataset.zkey;
-updateZodiacResults();
-});
-})(zkeys[a]);
-}
-// 군별 버튼
-var bkeys = document.querySelectorAll('[data-bkey]');
-for (var b = 0; b < bkeys.length; b++) {
-(function (btn) {
-btn.addEventListener('click', function () {
-state.milBranch = btn.dataset.bkey;
-updateMilitaryResults();
-});
-})(bkeys[b]);
-}
-// 달력 열기
-var triggers = document.querySelectorAll('[data-date-trigger]');
-for (var c = 0; c < triggers.length; c++) {
-(function (btn) {
-btn.addEventListener('click', function () { toggleDatepicker(btn.dataset.dateTrigger); });
-})(triggers[c]);
-}
-// 입력 지우기
-var resets = document.querySelectorAll('[data-reset-for]');
-for (var d = 0; d < resets.length; d++) {
-(function (btn) {
-btn.addEventListener('click', function () {
-var id = btn.dataset.resetFor;
-el(id).value = '';
-if (DATE_COMMITS[id]) DATE_COMMITS[id]('');
-toggleResetBtn(id, false);
-});
-})(resets[d]);
-}
-// 오늘 버튼
-el('sl-today').addEventListener('click', function () {
-var v = toInputValue(today());
-el('sl-date').value = v;
-state.slDate = v;
-updateSolarResults();
-toggleResetBtn('sl-date', true);
-});
-// 띠 검색
-el('zz-query').addEventListener('input', function (e) {
-state.zzQuery = e.target.value;
-updateZodiacResults();
-});
-// 유연한 날짜 입력 바인딩
-bindFlexDate('sl-date', function (v) { state.slDate = v; updateSolarResults(); });
-bindFlexDate('dd-base', function (v) { state.ddBase = v; updateDdayResults(); });
-bindFlexDate('dd-target', function (v) { state.ddTarget = v; updateDdayResults(); });
-bindFlexDate('age-birth', function (v) { state.ageBirth = v; updateAgeResults(); });
-bindFlexDate('mil-date', function (v) { state.milDate = v; updateMilitaryResults(); });
-// 달력 바깥 클릭 시 닫기
-document.addEventListener('click', function (e) {
-if (DPK && !DPK_EL.contains(e.target) && !e.target.closest('[data-date-trigger]')) closeDatepicker();
-});
+function init() {
+  ANNIVS = loadAnnivs();
+  updateTodayChip();
+  el('dd-days').value = state.ddDays;
+  el('zz-query').placeholder = CURRENT_YEAR + '년 기준 년생 검색 (예: 1996)';
+  el('sl-mode-hint').textContent = '';
+  buildZodiacGrid();
+  buildBranchGrid();
+  bindEvents();
+  resetAnnivForm();
+  updateSegmented('sl-mode', state.slMode);
+  updateSegmented('dd-mode', state.ddMode);
+  updateSegmented('an-cal', anniForm.calendar);
+  updateAll();
+  var hash = (location.hash || '').replace('#', '');
+  var valid = { solar: 1, dday: 1, age: 1, anni: 1, mil: 1 };
+  switchTab(valid[hash] ? hash : 'solar');
+  renderIcons();
 }
 document.addEventListener('DOMContentLoaded', init);
+
+/* 테스트/디버그용 계산 함수 노출 */
+window.__DT = {
+  parseDate: parseDate, parseFlexible: parseFlexible, parseLunarYmd: parseLunarYmd,
+  solarToLunar: solarToLunar, lunarToSolar: lunarToSolar,
+  getManAge: getManAge, humanize: humanize, humanizeDir: humanizeDir, ddayText: ddayText,
+  addMonthsSafe: addMonthsSafe, addDays: addDays, daysBetween: daysBetween,
+  holidayName: holidayName, nextOccurrence: nextOccurrence, nextBirthday: nextBirthday,
+  buildIcs: buildIcs, icsEsc: icsEsc, lunarUpcoming: lunarUpcoming,
+  getState: function () { return state; }, getAnnivs: function () { return ANNIVS; },
+  setNow: function (d) { NOW = d; CURRENT_YEAR = d.getFullYear(); updateAll(); },
+  military: function (enlistStr, branchKey) {
+    var enlist = parseDate(enlistStr);
+    var branch = BRANCHES[0];
+    for (var i = 0; i < BRANCHES.length; i++) if (BRANCHES[i].key === branchKey) branch = BRANCHES[i];
+    var raw = addMonthsSafe(enlist, branch.months);
+    var discharge = addDays(raw, -1);
+    return { discharge: toInputValue(discharge), total: daysBetween(enlist, discharge) + 1, clamped: raw.getDate() !== enlist.getDate() };
+  }
+};
 </script>
 <script>
 'use strict';
 /* ================================================================
-* PWA: 앱 설치 버튼 (beforeinstallprompt)
-* - 설치 프롬프트가 준비되면(HTTPS/Android Chrome) 공식 설치
-*   대화상자를 띄우고, 준비되지 않은 브라우저(iOS Safari,
-*   KakaoTalk 등 인앱 브라우저)에서는 '홈 화면에 추가' 안내 모달 표시
-* ================================================================ */
+ * PWA: 설치 버튼 / 서비스 워커
+ * ================================================================ */
 var deferredPrompt = null;
 var installBtn = document.getElementById('install-app-btn');
 var installModal = document.getElementById('install-modal');
+var SHARE_URL = 'https://mega808-del.github.io/date/';
 window.addEventListener('beforeinstallprompt', function (e) {
   e.preventDefault();
   deferredPrompt = e;
@@ -1182,23 +2051,18 @@ installBtn.addEventListener('click', function () {
         if (choice && choice.outcome === 'accepted') installBtn.classList.add('hidden');
       }).catch(function () { deferredPrompt = null; });
     } catch (err) {
-      // prompt()가 이미 사용된 경우 등 예외 상황에도 오류 없이 안내 모달로 폴백
       deferredPrompt = null;
       showInstallModal();
     }
-  } else {
-    showInstallModal();
-  }
+  } else showInstallModal();
 });
 window.addEventListener('appinstalled', function () {
   deferredPrompt = null;
   installBtn.classList.add('hidden');
 });
-/* 이미 설치된 상태(홈 화면에서 standalone 실행)에서는 중복 설치가 발생하지 않도록 설치 버튼 숨김 */
 if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
   installBtn.classList.add('hidden');
 }
-/* 브라우저 감지: Android / 카카오톡 등 인앱 브라우저 */
 var UA = navigator.userAgent;
 var isAndroid = /Android/i.test(UA);
 var isInAppBrowser = /KAKAOTALK|KakaoTalk/i.test(UA) || /inapp|NAVER|Daum|Whale/i.test(UA);
@@ -1206,7 +2070,6 @@ function showInstallModal() {
   var extWrap = document.getElementById('install-modal-ext');
   var descEl = document.getElementById('install-modal-desc');
   if (isAndroid && isInAppBrowser) {
-    // 카카오톡 등 인앱 브라우저: 외부 브라우저에서 열도록 안내
     descEl.textContent = '카카오톡 등 앱 내부 브라우저에서는 앱 설치가 제한됩니다. 아래 버튼을 눌러 실제 브라우저에서 열어 설치해 주세요.';
     extWrap.classList.remove('hidden');
     extWrap.classList.add('flex');
@@ -1225,23 +2088,20 @@ function hideInstallModal() {
 document.getElementById('install-modal-close').addEventListener('click', hideInstallModal);
 installModal.addEventListener('click', function (e) { if (e.target === installModal) hideInstallModal(); });
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') { hideInstallModal(); }
+  if (e.key === 'Escape') hideInstallModal();
 });
-/* 인앱 브라우저 → 실제 브라우저에서 열기: 삼성 인터넷 우선, Chrome 폴백 (intent://) */
 function openExternalBrowser() {
   hideInstallModal();
   var started = Date.now();
   var samsungIntent = 'intent://mega808-del.github.io/date/#Intent;scheme=https;package=com.sec.android.app.sbrowser;end';
   var chromeIntent = 'intent://mega808-del.github.io/date/#Intent;scheme=https;package=com.android.chrome;end';
-  try {
-    window.location.href = samsungIntent;
-  } catch (err) {
+  try { window.location.href = samsungIntent; }
+  catch (err) {
     try { window.location.href = chromeIntent; } catch (err2) { window.location.href = SHARE_URL; }
     return;
   }
-  // 1.5초 내에 삼성 인터넷이 열리지 않으면 Chrome intent로 폴백
   var check = setInterval(function () {
-    if (document.visibilityState === 'hidden') { clearInterval(check); return; } // 삼성 인터넷이 열림
+    if (document.visibilityState === 'hidden') { clearInterval(check); return; }
     if (Date.now() - started > 1500) {
       clearInterval(check);
       try { window.location.href = chromeIntent; } catch (err3) { window.location.href = SHARE_URL; }
@@ -1249,12 +2109,7 @@ function openExternalBrowser() {
   }, 200);
 }
 document.getElementById('install-open-browser').addEventListener('click', openExternalBrowser);
-/* 앱 URL (외부 브라우저 안내 폴백용) */
-var SHARE_URL = 'https://mega808-del.github.io/date/';
-/* ================================================================
-* PWA: 서비스 워커 등록 (HTTPS 또는 localhost에서만 동작,
-* file:// 더블클릭 시에는 등록을 건너뛰어 경고를 남기지 않음)
-* ================================================================ */
+
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js').catch(function (err) {
@@ -1262,10 +2117,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     });
   });
 }
-/* 신규 버튼/모달의 Lucide 아이콘 렌더링 (기존 앱 코드에 영향 없음) */
-document.addEventListener('DOMContentLoaded', function () {
-  if (window.lucide) lucide.createIcons();
-});
+document.addEventListener('DOMContentLoaded', function () { if (window.lucide) lucide.createIcons(); });
 </script>
 </body>
 </html>

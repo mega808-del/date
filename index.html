@@ -1611,7 +1611,7 @@ function itemEvents(item, years) {
     list.forEach(function (u) {
       events.push({
         date: u.date,
-        summary: item.title + (u.fallback ? ' (음력, 윤달 없음→평달)' : ''),
+        summary: item.title + (u.fallback ? ' (평달)' : ''),
         description: anniDateLabel(item) + (item.repeat !== 'once' ? ' · 매년 반복' : '')
       });
     });
@@ -1774,7 +1774,12 @@ function saveAnniv() {
     if (!l) { toast('음력 날짜를 확인해 주세요'); el('an-date').focus(); return; }
     dateVal = l.y + '-' + pad2(l.m) + '-' + pad2(l.d);
     leap = el('an-leap').checked;
-    if (!lunarToSolarSafe(l.y, l.m, l.d, leap)) { toast('그 음력 날짜는 없어요. 윤달 표시를 확인해 주세요'); return; }
+    try {
+      lunarToSolar(l.y, l.m, l.d, leap); // 입력한 해에 그 윤달/날짜가 실제로 있는지 확인
+    } catch (err) {
+      toast(leap ? '입력한 해에는 그 윤달이 없어요. 윤달 표시를 해제해 주세요' : '그 음력 날짜는 없어요. 날짜를 확인해 주세요');
+      return;
+    }
   } else {
     var d = parseFlexible(raw);
     if (!d) { toast('날짜를 확인해 주세요'); el('an-date').focus(); return; }

@@ -486,10 +486,10 @@ function statCard(iconName, tone, label, value, sub) {
     '</div>';
 }
 function emptyHint(text) {
-  return '<div class="mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-base font-semibold text-slate-700">' + text + '</div>';
+  return '<div class="mt-5 break-keep rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-base font-semibold text-slate-700">' + text + '</div>';
 }
 function errorCard(text) {
-  return '<div class="animate-fade-up mt-5 flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-700">' +
+  return '<div class="animate-fade-up mt-5 flex items-start gap-2 break-keep rounded-2xl border border-rose-200 bg-rose-50 p-4 text-base font-semibold text-rose-700">' +
     ICON('alert-circle', 'w-[18px] h-[18px] mt-0.5 shrink-0') + '<span>' + text + '</span></div>';
 }
 function lunarLibErrorCard() {

@@ -11,11 +11,13 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const { chromium } = require('/workspace/.tools/pw/node_modules/playwright-core');
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = process.env.DATE_ROOT ? path.resolve(process.env.DATE_ROOT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SHOTS = process.env.DATE_SHOTS || '/workspace/.tmp/date-screenshots';
 const CHROME = process.env.CHROME_BIN || '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell';
 const PORT = Number(process.env.DATE_PORT || 8799);
 const URL_ = 'http://127.0.0.1:' + PORT + '/index.html';
+/* DATE_WEBVIEW=1 이면 안드로이드 앱(WebView)처럼 window.AndroidShare 를 넣고 검사한다 */
+const WEBVIEW = !!process.env.DATE_WEBVIEW;
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', ROOT], { stdio: 'ignore' });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -66,6 +68,7 @@ try {
     timezoneId: 'Asia/Seoul',
     permissions: ['clipboard-read', 'clipboard-write'],
   });
+  if (WEBVIEW) await context.addInitScript(() => { window.AndroidShare = { share: () => {} }; });
   page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', e => pageErrors.push(String(e)));
@@ -74,6 +77,10 @@ try {
   await sleep(400);
 
   /* ---------- 1. 오늘 날짜 카드 + 3D 탭 4개 ---------- */
+  if (WEBVIEW) {
+    check('앱(WebView): 설치 버튼 숨김', !(await page.isVisible('#install-app-btn')));
+    check('앱(WebView): 서비스 워커 등록 안 함', !(await page.evaluate(() => 'serviceWorker' in navigator && !!navigator.serviceWorker.controller)));
+  }
   check('첫 화면: 오늘 날짜 카드', /월 \d+일 .요일/.test(text(await page.textContent('#today-date'))), text(await page.textContent('#today-date')));
   check('첫 화면: 연도·띠 표시', (await page.textContent('#today-chip')).includes('띠해'), text(await page.textContent('#today-chip')));
   const tabs = await page.$$eval('#top-tabs [data-tab]', els => els.map(e => {
@@ -244,6 +251,7 @@ try {
 
   /* ---------- 8. 데스크톱 ---------- */
   const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+  if (WEBVIEW) await desktop.addInitScript(() => { window.AndroidShare = { share: () => {} }; });
   const dp = await desktop.newPage();
   dp.on('console', m => { if (m.type() === 'error') consoleErrors.push('desktop: ' + m.text()); });
   dp.on('pageerror', e => pageErrors.push('desktop: ' + String(e)));

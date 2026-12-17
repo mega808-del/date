@@ -1495,7 +1495,7 @@ function updateZodiacButtons() {
     if (!btn) continue;
     var active = state.zzKey === z.key;
     btn.className = 'flex flex-col items-center justify-center gap-1 rounded-2xl border-2 py-2 transition-all duration-150 active:scale-95 ' +
-      (active ? z.active + ' ring-2 ring-amber-400 ring-offset-1' : z.idle);
+      (active ? z.active : z.idle);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   }
 }

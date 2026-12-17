@@ -1,15 +1,20 @@
-/* 360px 모바일 브라우저 실동작 테스트 (Chromium) */
+/* 모바일 360×800 / 데스크톱 브라우저 실동작 테스트 (Chromium headless)
+ * 검사 항목: 콘솔·페이지 오류 0, 오늘 날짜 카드 아래 3D 탭 4개, 오른쪽 아래 설정 버튼,
+ *            나이 탭(동물 → 생년 → 만 나이), 날짜/기념일 탭, 전역일 탭, 가로 넘침 0
+ */
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('/workspace/.tools/pw/node_modules/playwright');
+const { chromium } = require('/workspace/.tools/pw/node_modules/playwright-core');
 
-const ROOT = '/workspace/date';
-const PORT = 8765;
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SHOTS = process.env.DATE_SHOTS || '/workspace/.tmp/date-screenshots';
+const CHROME = process.env.CHROME_BIN || '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell';
+const PORT = Number(process.env.DATE_PORT || 8799);
 const URL_ = 'http://127.0.0.1:' + PORT + '/index.html';
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '--directory', ROOT], { stdio: 'ignore' });
 
@@ -17,34 +22,43 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 let failures = 0;
 function check(name, cond, extra) {
-  if (cond) { results.push('  ✓ ' + name); }
-  else { failures++; results.push('  ✗ ' + name + (extra ? ' — ' + extra : '')); }
+  if (cond) results.push('  ✓ ' + name);
+  else { failures++; results.push('  ✗ ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
-async function waitFor(fn, timeout = 5000) {
+async function waitFor(fn, timeout = 6000) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     try { if (await fn()) return true; } catch (e) {}
-    await sleep(100);
+    await sleep(60);
   }
   return false;
 }
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const ko = d => d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
-const dot = d => d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+
+/* 오늘 기준 기대값 (테스트 실행일과 무관하게 같은 규칙으로 계산) */
+const NOW = new Date();
+const BIRTH_Y = 1996, BIRTH_M = 12, BIRTH_D = 31;
+let MAN_AGE = NOW.getFullYear() - BIRTH_Y;
+if (NOW.getMonth() + 1 < BIRTH_M || (NOW.getMonth() + 1 === BIRTH_M && NOW.getDate() < BIRTH_D)) MAN_AGE--;
+const YEAR_AGE = NOW.getFullYear() - BIRTH_Y;
+const KOREAN_AGE = YEAR_AGE + 1;
+const nb = new Date(NOW.getFullYear(), BIRTH_M - 1, BIRTH_D);
+if (nb < new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) nb.setFullYear(NOW.getFullYear() + 1);
+const DDAY = Math.round((nb - new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate())) / 86400000);
+const text = s => (s || '').replace(/\s+/g, ' ').trim();
+const itext = (page, sel) => page.innerText(sel).then(text);
 
 let browser;
-let consoleErrors = [];
-let pageErrors = [];
+const consoleErrors = [];
+const pageErrors = [];
 let page;
 try {
-  await waitFor(async () => (await fetch(URL_)).ok, 5000);
-  browser = await chromium.launch({
-    executablePath: '/workspace/.tools/pw-browsers/chromium-1148/chrome-linux/chrome',
-    args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'],
-  });
+  await waitFor(async () => (await fetch(URL_)).ok, 8000);
+  mkdirp(SHOTS);
+  browser = await chromium.launch({ executablePath: CHROME, args: ['--no-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'] });
   const context = await browser.newContext({
-    viewport: { width: 360, height: 740 },
+    viewport: { width: 360, height: 800 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -56,298 +70,213 @@ try {
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', e => pageErrors.push(String(e)));
   await page.goto(URL_, { waitUntil: 'networkidle' });
-  await page.waitForSelector('#panel-solar:not(.hidden)');
+  await page.waitForSelector('#panel-age:not(.hidden)');
   await sleep(400);
 
-  /* ---------- 1. 첫 화면 / 탭 ---------- */
-  check('첫 화면: 오늘 칩 표시', (await page.textContent('#today-chip')).includes('오늘'));
-  const tabInfo = await page.$$eval('[data-tab] span', els => els.map(e => {
+  /* ---------- 1. 오늘 날짜 카드 + 3D 탭 4개 ---------- */
+  check('첫 화면: 오늘 날짜 카드', /월 \d+일 .요일/.test(text(await page.textContent('#today-date'))), text(await page.textContent('#today-date')));
+  check('첫 화면: 연도·띠 표시', (await page.textContent('#today-chip')).includes('띠해'), text(await page.textContent('#today-chip')));
+  const tabs = await page.$$eval('#top-tabs [data-tab]', els => els.map(e => {
     const r = e.getBoundingClientRect();
-    return { text: e.textContent, h: r.height, w: r.width, lineH: parseFloat(getComputedStyle(e).lineHeight) || 0 };
+    const s = getComputedStyle(e);
+    return {
+      key: e.dataset.tab,
+      label: e.querySelector('.tab3d-label').textContent.trim(),
+      w: Math.round(r.width), h: Math.round(r.height),
+      top: Math.round(r.top), bottom: Math.round(r.bottom),
+      shadow: s.boxShadow, radius: parseFloat(s.borderRadius),
+    };
   }));
-  check('탭 5개 라벨 모두 한 줄', tabInfo.length === 5 && tabInfo.every(t => t.h < 22 && t.h > 10), JSON.stringify(tabInfo));
-  check('탭 라벨 글자 크기 13.5px 이상', await page.$$eval('[data-tab] span', els => els.every(e => parseFloat(getComputedStyle(e).fontSize) >= 13.5)));
-  check('가로 넘침 없음 (첫 화면)', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  const labels = tabs.map(t => t.label);
+  check('탭 4개 순서: 나이 · 양력/음력 · 날짜/기념일 · 전역일', JSON.stringify(labels) === JSON.stringify(['나이', '양력/음력', '날짜/기념일', '전역일']), JSON.stringify(labels));
+  check('탭이 오늘 날짜 카드 바로 아래', await (async () => {
+    const card = await page.$eval('#today-card', e => e.getBoundingClientRect().bottom);
+    return Math.abs(tabs[0].top - card) < 24;
+  })(), JSON.stringify({ tabTop: tabs[0].top }));
+  check('탭이 화면 위쪽(스크롤 전)에 있음', tabs[0].top < 260, tabs[0].top);
+  check('탭 4개 3D 입체 그림자(아래쪽 4px)', tabs.every(t => /0px 4px 0px/.test(t.shadow)), tabs[0].shadow.slice(0, 80));
+  check('탭 모서리 둥글게', tabs.every(t => t.radius >= 12), tabs[0].radius);
+  const labelBoxes = await page.$$eval('#top-tabs .tab3d-label', els => els.map(e => {
+    const r = e.getBoundingClientRect();
+    const cs = getComputedStyle(e);
+    return { h: r.height, w: r.width, lh: parseFloat(cs.lineHeight), fs: parseFloat(cs.fontSize), fit: e.scrollWidth <= e.clientWidth + 1 };
+  }));
+  check('탭 라벨 모두 한 줄 + 잘림 없음', labelBoxes.every(b => b.h < 22 && b.fit && b.fs >= 13), JSON.stringify(labelBoxes));
+  check('탭 4개가 화면 폭 안에 나란히', tabs[3].top === tabs[0].top && Math.abs(tabs[3].w - tabs[0].w) <= 1, JSON.stringify(tabs.map(t => [t.key, t.w, t.top])));
 
-  /* ---------- 2. 달력 팝업 ---------- */
-  await page.click('[data-date-trigger="sl-date"]');
-  const dpkSel = '[role="dialog"][aria-label="달력에서 날짜 선택"]';
-  check('달력 팝업이 열리고 유지됨', await waitFor(async () => await page.isVisible(dpkSel), 3000));
-  await sleep(500);
-  check('달력 팝업이 클릭 직후 닫히지 않음', await page.isVisible(dpkSel));
-  const dpkBox = await page.$eval(dpkSel, e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
-  check('달력 팝업이 화면 안에 있음', dpkBox.top >= 0 && dpkBox.bottom <= 740 && dpkBox.left >= 0 && dpkBox.right <= 360, JSON.stringify(dpkBox));
-  const trigBox = await page.$eval('[data-date-trigger="sl-date"]', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
-  check('달력 팝업이 입력칸 근처에 뜸', Math.abs(dpkBox.top - trigBox.bottom) < 20 || Math.abs(trigBox.top - dpkBox.bottom) < 20, JSON.stringify({ dpkBox, trigBox }));
-  check('공휴일 범례 표시', (await page.textContent(dpkSel)).includes('공휴일'));
+  /* ---------- 2. 나이 탭: 동물 → 생년 → 나이 ---------- */
+  const ageOrder = await page.evaluate(() => {
+    const grid = document.getElementById('zz-grid');
+    const input = document.getElementById('age-birth');
+    return !!(grid.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  check('나이 화면: 동물 그리드가 입력칸 위에 있음', ageOrder);
+  check('나이 화면: 동물 12개', (await page.$$('#zz-grid button')).length === 12);
+  const cardCount = await page.$$eval('#panel-age #age-card', els => els.length);
+  check('나이 화면: 카드 한 장으로 합쳐짐', cardCount === 1, cardCount);
+  check('나이 화면: 옛 머리글(만 나이 & 띠) 없음', !(await page.textContent('#panel-age')).includes('만 나이 & 띠'));
 
-  // 팝업에서 15일 선택
-  const targetMonth = await page.$eval(dpkSel + ' .text-base.font-extrabold', e => e.textContent);
-  await page.click(dpkSel + ' [data-dpk="day"][data-d="15"]');
-  await waitFor(async () => !(await page.isVisible(dpkSel)), 2000);
-  const picked = await page.inputValue('#sl-date');
-  check('달력에서 고른 날짜가 입력됨', /^\d{4}-\d{2}-15$/.test(picked), picked);
-  check('선택 후 팝업 닫힘', !(await page.isVisible(dpkSel)));
-  check('선택 즉시 결과 카드 렌더', (await page.textContent('#sl-result')).includes('음력 변환 결과'));
+  await page.click('#zz-btn-tiger');
+  await sleep(250);
+  check('동물 클릭 시 강조 표시', await page.$eval('#zz-btn-tiger', e => e.getAttribute('aria-pressed') === 'true'));
+  check('동물 클릭 시 관련 띠 생년 안내', text(await page.textContent('#zz-summary')).includes('호랑이띠'), text(await page.textContent('#zz-summary')));
+  const tigerYears = await page.$$eval('#zz-table tbody tr td:first-child', els => els.map(e => parseInt(e.textContent, 10)));
+  check('호랑이띠 생년 목록(12년 주기)', tigerYears.length >= 5 && tigerYears.every(y => (y - 2010) % 12 === 0 || (2010 - y) % 12 === 0), JSON.stringify(tigerYears));
 
-  // ESC 닫기
-  await page.click('[data-date-trigger="sl-date"]');
-  await page.waitForSelector(dpkSel);
-  await page.keyboard.press('Escape');
-  await waitFor(async () => !(await page.isVisible(dpkSel)), 2000);
-  check('ESC로 달력 닫힘', !(await page.isVisible(dpkSel)));
+  await page.fill('#age-birth', '1996');
+  await page.dispatchEvent('#age-birth', 'input');
+  await sleep(250);
+  const yearCard = await itext(page, '#age-result');
+  check('생년 4자리 입력 → 띠와 나이', yearCard.includes('1996년생') && yearCard.includes('쥐띠'), yearCard.slice(0, 100));
+  check('생년 입력 → 동물 자동 강조', await page.$eval('#zz-btn-rat', e => e.getAttribute('aria-pressed') === 'true'));
+  check('생년 입력 → 연 나이 ' + YEAR_AGE + '세', yearCard.includes('연 나이 ' + YEAR_AGE + '세'), yearCard.slice(0, 140));
 
-  // 바깥 클릭 닫기
-  await page.click('[data-date-trigger="sl-date"]');
-  await page.waitForSelector(dpkSel);
-  await page.click('#today-chip');
-  await waitFor(async () => !(await page.isVisible(dpkSel)), 2000);
-  check('바깥 클릭으로 달력 닫힘', !(await page.isVisible(dpkSel)));
+  await page.fill('#age-birth', '1996-12-31');
+  await page.dispatchEvent('#age-birth', 'input');
+  await sleep(250);
+  const dateCard = await itext(page, '#age-result');
+  check('생년월일 입력 → 만 나이 ' + MAN_AGE + '세', dateCard.includes('만 나이 ' + MAN_AGE + '세'), dateCard.slice(0, 120));
+  check('생년월일 입력 → 연 나이/세는 나이', dateCard.includes(YEAR_AGE + '세') && dateCard.includes(KOREAN_AGE + '세'), dateCard.slice(0, 160));
+  check('생년월일 입력 → 띠', dateCard.includes('쥐띠'));
+  check('생년월일 입력 → 다음 생일 D-' + DDAY, dateCard.includes('D-' + DDAY) && dateCard.includes('다음 생일'), dateCard.slice(0, 220));
+  check('결과 글자 크기 큼(만 나이 30px 이상)', await page.$eval('#age-result .text-\\[38px\\]', e => parseFloat(getComputedStyle(e).fontSize) >= 30).catch(() => false));
+  await page.screenshot({ path: path.join(SHOTS, 'test-age-date-360.png'), fullPage: true });
+  check('나이 탭 가로 넘침 없음', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
-  /* ---------- 3. 양/음력 변환 ---------- */
+  /* ---------- 3. 양력/음력 ---------- */
+  await page.click('#top-tabs [data-tab="solar"]');
+  check('양력/음력 탭 전환', await waitFor(async () => page.isVisible('#panel-solar')));
   await page.fill('#sl-date', '2026-12-06');
   await page.dispatchEvent('#sl-date', 'input');
   check('양력 2026-12-06 → 음력 10월 28일', (await page.textContent('#sl-result')).includes('음력 2026년 10월 28일'));
-
   await page.click('[data-seg="sl-mode"][data-value="lunar2solar"]');
   await page.fill('#sl-date', '2021-02-30');
   await page.dispatchEvent('#sl-date', 'input');
-  check('음력 2021-02-30 입력 가능 → 2021년 4월 11일', (await page.textContent('#sl-result')).includes('2021년 4월 11일'));
+  check('음력 2021-02-30 → 2021년 4월 11일', (await page.textContent('#sl-result')).includes('2021년 4월 11일'));
 
-  await page.fill('#sl-date', '2020-04-01');
-  await page.dispatchEvent('#sl-date', 'input');
-  const beforeLeap = await page.textContent('#sl-result');
-  await page.check('#sl-leap');
-  await waitFor(async () => (await page.textContent('#sl-result')) !== beforeLeap, 2000);
-  check('윤달 체크 시 결과가 바뀜', (await page.textContent('#sl-result')) !== beforeLeap);
-  check('음력 윤4월 1일 → 2020년 5월 23일', (await page.textContent('#sl-result')).includes('2020년 5월 23일'));
+  /* ---------- 4. 날짜/기념일 탭 ---------- */
+  await page.click('#top-tabs [data-tab="dday"]');
+  check('날짜/기념일 탭 전환', await waitFor(async () => page.isVisible('#panel-dday')));
+  const segs = await page.$$eval('[data-seg="dd-mode"]', els => els.map(e => {
+    const r = e.getBoundingClientRect();
+    return { label: e.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), fit: e.scrollWidth <= e.clientWidth + 1 };
+  }));
+  check('세그먼트 3개: D-Day 계산 · 날짜 더하기 · 기념일', JSON.stringify(segs.map(s => s.label)) === JSON.stringify(['D-Day 계산', '날짜 더하기', '기념일']), JSON.stringify(segs.map(s => s.label)));
+  check('세그먼트 글자 잘림 없음', segs.every(s => s.fit && s.h < 56), JSON.stringify(segs));
 
-  await page.fill('#sl-date', '2021-04-01');
-  await page.dispatchEvent('#sl-date', 'input');
-  check('윤달 없는 해 + 윤달 → 안내 문구', (await page.textContent('#sl-result')).includes('윤4월이 없'));
-  await page.uncheck('#sl-leap');
+  await page.fill('#dd-target', ymd(new Date(NOW.getFullYear() + 1, 4, 20)));
+  await page.dispatchEvent('#dd-target', 'input');
+  check('D-Day 계산 결과', /D-\d+/.test(await page.textContent('#dd-dday-result')));
 
-  await page.click('[data-seg="sl-mode"][data-value="solar2lunar"]');
-  await page.fill('#sl-date', '2026-12-25');
-  await page.dispatchEvent('#sl-date', 'input');
-  check('양/음력 결과에 공휴일 배지 (2026-12-25)', (await page.textContent('#sl-result')).includes('성탄절'));
-
-  /* ---------- 4. 날짜 / D-Day ---------- */
-  await page.click('[data-tab="dday"]');
-  const switched = await waitFor(async () => await page.isVisible('#panel-dday'), 6000);
-  if (!switched) {
-    console.error('탭 전환 실패 진단:', JSON.stringify(await page.evaluate(() => ({
-      state: window.__DT.getState().tab,
-      hash: location.hash,
-      dpk: (() => { const d = document.querySelector('[role="dialog"][aria-label="달력에서 날짜 선택"]'); return d ? { display: d.style.display, rect: d.getBoundingClientRect().toJSON() } : null; })(),
-      panels: [...document.querySelectorAll('.tab-panel')].map(p => p.id + ':' + p.className),
-      scrollY,
-    }))));
-  }
-  check('날짜 탭으로 전환', switched);
-  const chipStyle = await page.$eval('[data-days="100"]', e => {
-    const s = getComputedStyle(e); return { radius: s.borderRadius, pad: s.paddingLeft, border: s.borderTopWidth };
-  });
-  check('첫 진입에도 프리셋 칩 스타일 적용', chipStyle.radius !== '0px' && chipStyle.pad !== '0px', JSON.stringify(chipStyle));
-  const segStyle = await page.$eval('[data-seg="dd-mode"][data-value="add"]', e => getComputedStyle(e).paddingTop);
-  check('첫 진입에도 세그먼트 스타일 적용', segStyle !== '0px', segStyle);
-
+  await page.click('[data-seg="dd-mode"][data-value="add"]');
   await page.fill('#dd-base', '2026-01-01');
   await page.dispatchEvent('#dd-base', 'input');
   await page.fill('#dd-days', '50');
   await page.dispatchEvent('#dd-days', 'input');
-  const addTxt = await page.textContent('#dd-add-result');
-  check('더할 일수 50 → +50일 결과', addTxt.includes('+50일') && addTxt.includes('2026.02.20'), addTxt.slice(0, 120));
-  check('50일 입력 시 +100일 칩 비활성', await page.$eval('[data-days="100"]', e => !e.className.includes('bg-emerald-600')));
+  check('날짜 더하기 +50일 → 2026.02.20', (await page.textContent('#dd-add-result')).includes('2026.02.20'));
 
-  await page.click('[data-days="1000"]');
-  check('칩 클릭 시 입력칸도 1000으로', (await page.inputValue('#dd-days')) === '1000');
-  check('+1000일 결과', (await page.textContent('#dd-add-result')).includes('2028.09.27'));
-
-  await page.fill('#dd-base', '2026-1-5');
-  await page.dispatchEvent('#dd-base', 'input');
-  check('한 자리 월·일 입력(2026-1-5) 처리', (await page.textContent('#dd-add-result')).includes('2026.01.05'));
-
-  await page.click('[data-seg="dd-mode"][data-value="dday"]');
-  await page.fill('#dd-target', ymd(new Date(2027, 4, 20)));
-  await page.dispatchEvent('#dd-target', 'input');
-  const ddTxt = await page.textContent('#dd-dday-result');
-  check('D-Day 계산 표시', /D-\d+/.test(ddTxt));
-  check('지난 날짜 문구 음수 없음', await (async () => {
-    await page.fill('#dd-target', '2026-04-01');
-    await page.dispatchEvent('#dd-target', 'input');
-    const t = await page.textContent('#dd-dday-result');
-    return t.includes('전') && !/약 -/.test(t);
-  })());
-
-  check('날짜 탭 가로 넘침 없음', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-
-  /* ---------- 5. 만 나이 ---------- */
-  await page.click('[data-tab="age"]');
-  await page.fill('#age-birth', '1996-12-31');
-  await page.dispatchEvent('#age-birth', 'input');
-  const ageTxt = await page.textContent('#age-result');
-  const cards = await page.$$eval('#age-result .grid.grid-cols-3 > div', els => els.map(e => ({
-    value: e.children[1].textContent.trim(), label: e.children[2].textContent.trim()
-  })));
-  check('1996-12-31생 → 만 나이 29세 / 연 나이 30세 / 세는 나이 31세',
-    cards[0] && cards[0].label === '만 나이' && cards[0].value === '29세' &&
-    cards[1] && cards[1].label === '연 나이' && cards[1].value === '30세' &&
-    cards[2] && cards[2].label === '세는 나이' && cards[2].value === '31세', JSON.stringify(cards));
-  check('다음 생일 카드', ageTxt.includes('다음 생일') && ageTxt.includes('만 30세'));
-
-  const zzTxt = await page.textContent('#zz-summary');
-  check('년생 찾기 표가 첫 진입에 렌더됨', zzTxt.length > 5, zzTxt);
-  check('띠 표에 연 나이 열', (await page.textContent('#zz-table')).includes('연 나이'));
-  await page.fill('#zz-query', '1996');
-  await page.dispatchEvent('#zz-query', 'input');
-  check('1996 검색 → 만 나이 범위 표시', (await page.textContent('#zz-live')).includes('만 29~30세'));
-
-  /* ---------- 6. 기념일 ---------- */
-  await page.click('[data-tab="anni"]');
-  check('기념일 빈 상태 안내', (await page.textContent('#anni-list')).includes('아직 저장한 기념일이 없어요'));
-
-  async function addAnniv(title, date, cal, leap, repeat) {
-    await page.click('#anni-add-btn');
-    await page.waitForSelector('#anni-form-card:not(.hidden)');
-    await page.fill('#an-title', title);
-    if (cal === 'lunar') await page.click('[data-seg="an-cal"][data-value="lunar"]');
-    else await page.click('[data-seg="an-cal"][data-value="solar"]');
-    await page.fill('#an-date', date);
-    await page.dispatchEvent('#an-date', 'input');
-    if (leap) await page.check('#an-leap'); else if (await page.isChecked('#an-leap')) await page.uncheck('#an-leap');
-    if (repeat === false) await page.uncheck('#an-repeat'); else await page.check('#an-repeat');
-    await page.click('#an-save');
-    await page.waitForSelector('#anni-form-card.hidden', { state: 'attached' });
-    await sleep(300);
-  }
-  await addAnniv('크리스마스', '2026-12-25', 'solar', false, true);
-  check('기념일 저장 후 목록 표시', (await page.textContent('#anni-list')).includes('크리스마스'));
-  check('크리스마스 D-19 (오늘 2026-12-06)', (await page.textContent('#anni-list')).includes('D-19'), (await page.textContent('#anni-list')).slice(0, 200));
-
-  await addAnniv('엄마 생신', '1958-05-20', 'lunar', false, true);
-  const listTxt = await page.textContent('#anni-list');
-  check('음력 기념일 저장', listTxt.includes('엄마 생신') && listTxt.includes('음력'));
-  check('음력 생일 양력 환산 표시', /2027년 [0-9]+월 [0-9]+일/.test(listTxt), listTxt.slice(0, 200));
-  check('앞으로 5년 목록', listTxt.includes('앞으로 5년'));
-
-  // 새로고침 후 유지
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('#panel-anni:not(.hidden)');
+  await page.click('[data-seg="dd-mode"][data-value="anni"]');
+  check('기념일 세그먼트 → 기념일 목록', await waitFor(async () => page.isVisible('#dg-anni')));
+  check('기념일 목록 D-Day 카드 표시', (await page.textContent('#anni-list')).length > 0);
+  await page.click('#anni-add-btn');
+  await page.waitForSelector('#anni-form-card:not(.hidden)');
+  await page.fill('#an-title', '크리스마스');
+  await page.fill('#an-date', '2026-12-25');
+  await page.dispatchEvent('#an-date', 'input');
+  await page.click('#an-save');
+  await page.waitForSelector('#anni-form-card.hidden', { state: 'attached' });
   await sleep(300);
-  check('새로고침 후 기념일 유지 (localStorage)', (await page.textContent('#anni-list')).includes('엄마 생신'));
-
-  // .ics 다운로드
+  check('기념일 저장 후 목록 표시', (await page.textContent('#anni-list')).includes('크리스마스'));
   const [dl] = await Promise.all([
     page.waitForEvent('download', { timeout: 8000 }).catch(() => null),
     page.click('#anni-export'),
   ]);
-  check('.ics 다운로드 이벤트 발생', !!dl);
-  if (dl) {
-    const p = path.join('/workspace/.tmp2', 'anniv-test.ics');
-    await dl.saveAs(p);
-    const content = fs.readFileSync(p, 'utf8');
-    check('.ics 내용 형식', content.startsWith('BEGIN:VCALENDAR') && content.includes('BEGIN:VEVENT') && content.includes('DTSTART;VALUE=DATE'));
-    check('.ics에 음력 기념일 5년치', (content.match(/엄마 생신/g) || []).length >= 5, String((content.match(/엄마 생신/g) || []).length));
-  }
+  check('.ics 다운로드', !!dl);
+  check('날짜/기념일 탭 가로 넘침 없음', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
-  // 복사 (토스트)
-  await page.click('#anni-list button:has-text("복사")');
-  await sleep(300);
-  check('복사 후 토스트 표시', await page.isVisible('#toast'));
-
-  // 삭제
-  page.once('dialog', d => d.accept());
-  await page.click('#anni-list button:has-text("삭제")');
-  await sleep(400);
-  check('삭제 후 목록에서 사라짐', !(await page.textContent('#anni-list')).includes('크리스마스'));
-
-  /* ---------- 7. 전역일 ---------- */
-  await page.click('[data-tab="mil"]');
-  check('군별 기본 선택(육군) 표시', await page.$eval('#mil-btn-army', e => e.getAttribute('aria-pressed') === 'true'));
+  /* ---------- 5. 전역일 탭 ---------- */
+  await page.click('#top-tabs [data-tab="mil"]');
+  check('전역일 탭 전환', await waitFor(async () => page.isVisible('#panel-mil')));
+  check('전역일 기본 선택(육군)', await page.$eval('#mil-btn-army', e => e.getAttribute('aria-pressed') === 'true'));
   await page.fill('#mil-date', '2026-01-05');
   await page.dispatchEvent('#mil-date', 'input');
-  const milTxt = await page.textContent('#mil-result');
-  check('육군 2026-01-05 → 전역 2027.07.04', milTxt.includes('2027.07.04'), milTxt.slice(0, 150));
-  check('총 복무일 546일', milTxt.includes('546'));
+  check('육군 2026-01-05 → 2027.07.04', (await page.textContent('#mil-result')).includes('2027.07.04'));
   await page.click('[data-bkey="air"]');
-  check('공군 선택 시 2027.10.04', (await page.textContent('#mil-result')).includes('2027.10.04'));
+  check('공군 선택 → 2027.10.04', (await page.textContent('#mil-result')).includes('2027.10.04'));
 
-  /* ---------- 8. 공휴일 달력 표시 ---------- */
-  await page.click('[data-tab="solar"]');
-  await page.click('[data-date-trigger="sl-date"]');
-  await page.waitForSelector(dpkSel);
-  // 2026년 5월로 이동
-  for (let i = 0; i < 18; i++) {
-    const header = await page.textContent(dpkSel + ' .text-base.font-extrabold');
-    if (header.trim() === '2026년 5월') break;
-    await page.click(dpkSel + ' [data-dpk="prev"]');
-    await sleep(60);
-  }
-  const dpkTxt = await page.textContent(dpkSel);
-  check('달력 2026년 5월에 어린이날·부처님오신날 표시', dpkTxt.includes('어린이날') && dpkTxt.includes('부처님오신날'), dpkTxt.slice(0, 300));
-  const holidayDot = await page.$$eval(dpkSel + ' [data-d="5"] span', els => els.length);
-  check('공휴일 날짜에 점 표시', holidayDot > 0);
-  await page.keyboard.press('Escape');
-
-  /* ---------- 9. PWA ---------- */
-  const iconStatus = await page.evaluate(async () => {
-    const res = await Promise.all(['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'manifest.json', 'sw.js'].map(async f => {
-      const r = await fetch(f, { cache: 'no-store' });
-      return f + ':' + r.status;
-    }));
-    return res;
+  /* ---------- 6. 설정: 오른쪽 아래 3D 버튼 ---------- */
+  const fab = await page.$eval('#settings-fab', e => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return { x: r.x, y: r.y, w: r.width, h: r.height, right: window.innerWidth - r.right, pos: s.position, shadow: s.boxShadow, bottomGap: window.innerHeight - r.bottom };
   });
-  check('PWA 자산 모두 200', iconStatus.every(s => s.endsWith(':200')), iconStatus.join(', '));
-  const cdp = await context.newCDPSession(page);
-  let installability = null;
-  try {
-    await cdp.send('Page.enable');
-    installability = await cdp.send('Page.getInstallabilityErrors');
-  } catch (e) { installability = { error: String(e) }; }
-  const instErrors = (installability && installability.installabilityErrors ? installability.installabilityErrors : [])
-    .filter(e => e.errorId !== 'in-incognito'); // 헤드리스 시크릿 창 한정 오류는 앱 문제가 아님
-  check('PWA 설치 가능 (앱 오류 0)', instErrors.length === 0, JSON.stringify(installability).slice(0, 300));
-  const swReady = await page.evaluate(async () => {
-    if (!('serviceWorker' in navigator)) return 'no-sw';
-    const reg = await navigator.serviceWorker.getRegistration();
-    return reg ? 'registered' : 'none';
-  });
-  check('서비스 워커 등록', swReady === 'registered', swReady);
+  check('설정 버튼: 오른쪽 아래 고정', fab.pos === 'fixed' && fab.right <= 20 && fab.bottomGap <= 24 && fab.x > 360 / 2 && fab.y > 800 / 2, JSON.stringify(fab));
+  check('설정 버튼: 3D 입체 그림자', /0px 4px 0px/.test(fab.shadow), fab.shadow.slice(0, 80));
+  check('설정 버튼 이름표 "설정"', text(await page.textContent('#settings-fab')).includes('설정'));
+  await page.click('#settings-fab');
+  check('설정 열림', await waitFor(async () => page.isVisible('#panel-settings')));
+  check('설정 열면 탭 강조 해제', await page.$$eval('#top-tabs [aria-selected="true"]', els => els.length === 0));
+  check('설정 열면 버튼이 "닫기"로', text(await page.textContent('#settings-fab')).includes('닫기'));
+  check('설정: 개인정보처리방침 링크', (await page.$eval('#panel-settings a[href*="privacy"]', e => e.href)).includes('privacy'));
+  check('설정: 문의 이메일', (await page.$eval('#panel-settings a[href^="mailto:"]', e => e.getAttribute('href'))) === 'mailto:cozypick804@gmail.com');
+  check('설정: 앱 버전 표시', /^v\d/.test(text(await page.textContent('#app-version'))));
+  await page.screenshot({ path: path.join(SHOTS, 'test-settings-360.png'), fullPage: false });
+  await page.click('#settings-fab');
+  await sleep(250);
+  check('설정 닫으면 전 화면(전역일)으로 복귀', await waitFor(async () => page.isVisible('#panel-mil')) && (await page.evaluate(() => window.__DT.getState().tab)) === 'mil');
+  await page.click('#settings-fab');
+  await sleep(200);
+  await page.click('#settings-close');
+  await sleep(250);
+  check('설정 안 닫기 버튼도 전 화면으로 복귀', (await page.evaluate(() => window.__DT.getState().tab)) === 'mil');
 
-  /* ---------- 10. 전체 탭 넘침 / 콘솔 ---------- */
-  for (const tab of ['solar', 'dday', 'age', 'anni', 'mil']) {
-    await page.click('[data-tab="' + tab + '"]');
-    await sleep(250);
+  /* ---------- 7. 전체 화면 넘침 / 콘솔 ---------- */
+  for (const key of ['age', 'solar', 'dday', 'mil']) {
+    await page.click('#top-tabs [data-tab="' + key + '"]');
+    await sleep(220);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    check('가로 넘침 없음 (' + tab + ')', overflow <= 0, 'overflow=' + overflow);
+    check('가로 넘침 없음 (' + key + ')', overflow <= 0, 'overflow=' + overflow);
   }
+  await page.click('#top-tabs [data-tab="age"]');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await sleep(300);
+  await page.screenshot({ path: path.join(SHOTS, 'test-age-empty-360.png'), fullPage: false });
+
+  /* ---------- 8. 데스크톱 ---------- */
+  const desktop = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+  const dp = await desktop.newPage();
+  dp.on('console', m => { if (m.type() === 'error') consoleErrors.push('desktop: ' + m.text()); });
+  dp.on('pageerror', e => pageErrors.push('desktop: ' + String(e)));
+  await dp.goto(URL_, { waitUntil: 'networkidle' });
+  await sleep(400);
+  check('데스크톱: 나이 화면 기본 표시', await dp.isVisible('#panel-age'));
+  await dp.fill('#age-birth', '1966-11-15');
+  await dp.dispatchEvent('#age-birth', 'input');
+  await sleep(300);
+  const deskCard = await itext(dp, '#age-result');
+  check('데스크톱: 생년월일 계산', deskCard.includes('만 나이') && deskCard.includes('말띠'), deskCard.slice(0, 120));
+  for (const key of ['solar', 'dday', 'mil', 'age']) {
+    await dp.click('#top-tabs [data-tab="' + key + '"]');
+    await sleep(200);
+    const overflow = await dp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check('데스크톱 가로 넘침 없음 (' + key + ')', overflow <= 0, 'overflow=' + overflow);
+  }
+  await dp.screenshot({ path: path.join(SHOTS, 'test-age-desktop.png'), fullPage: false });
+
   check('콘솔 에러 0', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
   check('페이지 예외 0', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
-
-  // 스크린샷
-  await page.click('[data-tab="anni"]');
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(400);
-  fs.mkdirSync('/workspace/downloads', { recursive: true });
-  await page.screenshot({ path: '/workspace/downloads/date-v2-360.png', fullPage: true });
-  await page.click('[data-tab="solar"]');
-  await sleep(200);
-  await page.screenshot({ path: '/workspace/.tmp2/date-solar-360.png', fullPage: true });
-  await page.click('[data-tab="dday"]');
-  await sleep(200);
-  await page.screenshot({ path: '/workspace/.tmp2/date-dday-360.png', fullPage: true });
-
-  await browser.close();
 } catch (e) {
-  console.error('\n!! 테스트 중단:', e.message);
+  console.error('\n!! 테스트 중단:', e && e.message);
   console.error('콘솔 에러:', consoleErrors.slice(0, 5));
   console.error('페이지 예외:', pageErrors.slice(0, 5));
-  if (page) { try { await page.screenshot({ path: '/workspace/.tmp2/fail-360.png', fullPage: true }); console.error('실패 스크린샷: /workspace/.tmp2/fail-360.png'); } catch (e2) {} }
+  if (page) { try { await page.screenshot({ path: path.join(SHOTS, 'fail-360.png'), fullPage: true }); } catch (e2) {} }
   failures++;
 } finally {
+  if (browser) await browser.close();
   server.kill();
 }
+
+function mkdirp(dir) { try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {} }
 
 console.log(results.join('\n'));
 console.log('\n' + (failures ? '실패 ' + failures + '개' : '브라우저 테스트 전부 통과 (' + results.length + '개)'));

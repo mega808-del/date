@@ -14,7 +14,7 @@
 | **양력/음력** | 양력 ↔ 음력 변환 (윤달 지원), 음력 2월 29·30일, 같은 음력 날짜의 앞으로 5년 양력 날짜, 공휴일 표시 |
 | **날짜/기념일** | 한 탭 안 세그먼트 3개 — `D-Day 계산`, `날짜 더하기`(기준일 + N일, 프리셋), `기념일`(저장·목록·음력 생일 환산·.ics) |
 | **전역일** | 입대일 + 군별 복무기간 → 전역일(소집해제일), 진행률, 남은 일수 |
-| **설정** (오른쪽 아래 버튼) | 계산 기준 안내, 개인정보처리방침, 문의, 앱 버전, 저장한 기념일 지우기 |
+| **설정** (오른쪽 아래 버튼) | 계산 기준 안내, 개인정보처리방침(https://mega808-del.github.io/cozypick-privacy/), 문의, 앱 버전, 비정부 기관 고지, 저장한 기념일 지우기 |
 
 - 결과 복사·캘린더(.ics) 내보내기는 각 결과 카드의 버튼으로 합니다.
 
@@ -32,18 +32,20 @@
 ```
 index.html            앱 전체 (HTML + CSS + JS)
 manifest.json         PWA 매니페스트 (아이콘·바로가기)
-sw.js                 서비스 워커 (오프라인 캐시, 캐시 버전 date-calc-v6)
+sw.js                 서비스 워커 (오프라인 캐시, 캐시 버전 date-calc-v7)
 icon.svg / icon-192.png / icon-512.png / apple-touch-icon.png
-tests/date-core.test.mjs   계산 로직 테스트 (Node)
-tests/browser-360.mjs      360px 모바일 + 데스크톱 브라우저 테스트 (Playwright)
-tests/lunar.cjs             테스트용 lunar-javascript 사본
+tests/date-core.test.mjs     계산 로직 테스트 (Node)
+tests/browser-360.mjs        360px 모바일 + 데스크톱 브라우저 테스트 (Playwright)
+tests/browser-audit.mjs      320·360·412px 넘침 0 + 전체 계산·기능 점검 (Playwright, 147개 항목)
+tests/lunar.cjs              테스트용 lunar-javascript 사본
 ```
 
 ## 테스트
 
 ```bash
-node tests/date-core.test.mjs      # 음력·윤달·만 나이·전역일·공휴일·.ics 계산 검증
-node tests/browser-360.mjs         # 360×800·데스크톱 실동작: 3D 탭 4개·설정 버튼·나이 화면 계산·콘솔 오류 0
+node tests/date-core.test.mjs      # 음력·윤달·만 나이·전역일·공휴일·.ics 계산 검증 (56개)
+node tests/browser-360.mjs         # 360×800·데스크톱 실동작: 3D 탭 4개·설정 버튼·나이 화면 계산·콘솔 오류 0 (65개)
+node tests/browser-audit.mjs       # 320·360·412 모바일 + 1280 데스크톱: 모든 탭 넘침 0, 나이·음력·D-Day·기념일·전역일·설정·뒤로 가기
 # 실행 전: export LD_LIBRARY_PATH=/workspace/.browserdeps/root/usr/lib/x86_64-linux-gnu (Chromium 라이브러리)
 ```
 

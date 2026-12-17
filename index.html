@@ -67,7 +67,7 @@ tailwind.config = {
     box-shadow: 0 0 0 0 #0f766e, 0 2px 5px -2px rgba(15, 118, 110, .35), inset 0 2px 6px rgba(15, 118, 110, .30);
   }
   .tab3d .tab3d-label {
-    font-size: 13.5px; font-weight: 900; line-height: 1.1; letter-spacing: -.035em;
+    font-size: clamp(11px, 3.66vw, 13.5px); font-weight: 900; line-height: 1.1; letter-spacing: -.035em;
     white-space: nowrap;
   }
   .tab3d[aria-selected="true"] {
@@ -104,6 +104,17 @@ tailwind.config = {
   /* 토스트는 설정 버튼 위로 */
   #toast { bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .num-nowrap { white-space: nowrap; }
+  /* ===== 좁은 화면(320~412px)에서도 글씨·숫자가 칸을 넘지 않게 ===== */
+  .seg-label { font-size: clamp(12.5px, 3.75vw, 15px); white-space: nowrap; letter-spacing: -.02em; }
+  .hero-date { font-size: clamp(22px, 7vw, 28px); }
+  .mini-stat { min-width: 0; padding: 8px 3px; }
+  .mini-stat-label { font-size: clamp(10.5px, 3.2vw, 12px); line-height: 1.25; word-break: keep-all; }
+  .mini-stat-value { font-size: clamp(12px, 3.9vw, 18px); line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: -.03em; white-space: nowrap; }
+  .stat-card { min-width: 0; padding: 12px 4px; }
+  .stat-value { font-size: clamp(15px, 4.7vw, 22px); line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+  .stat-unit { font-size: .64em; font-weight: 800; margin-left: 1px; }
+  .stat-label { font-size: clamp(10.5px, 3.15vw, 14px); line-height: 1.25; word-break: keep-all; }
+  .btn-fit { white-space: nowrap; font-size: clamp(13px, 3.95vw, 16px); }
   input[type="number"] { -moz-appearance: textfield; }
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -275,8 +286,8 @@ tailwind.config = {
           <i data-lucide="plus" class="w-5 h-5"></i>기념일 추가
         </button>
         <button type="button" id="anni-export"
-          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-bold text-slate-700 transition active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
-          <i data-lucide="calendar-plus" class="w-5 h-5"></i>전체 캘린더(.ics)로 내보내기
+          class="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-slate-700 transition active:scale-95 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700">
+          <i data-lucide="calendar-plus" class="w-5 h-5 shrink-0"></i><span class="btn-fit">캘린더(.ics)로 내보내기</span>
         </button>
       </div>
 
@@ -378,7 +389,7 @@ tailwind.config = {
           </button>
         </div>
         <label class="mb-1.5 mt-5 block text-base font-semibold text-slate-700">복무 유형</label>
-        <div id="mil-grid" class="grid grid-cols-3 gap-2"></div>
+        <div id="mil-grid" class="grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
         <div id="mil-result"></div>
       </div>
       <p class="mt-4 flex items-start gap-1.5 px-1 text-sm leading-relaxed text-slate-600">
@@ -421,35 +432,39 @@ tailwind.config = {
               <span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
               <span>모든 계산은 이 기기 안에서 하고, 서버로 보내는 정보가 없습니다.</span>
             </li>
+            <li class="flex gap-2">
+              <span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+              <span><b class="text-slate-900">이 앱은 정부 기관이 운영하는 앱이 아닙니다.</b> 병무청·행정안전부 등 공식 기관의 안내가 아닌 참고용 계산 결과입니다.</span>
+            </li>
           </ul>
         </div>
 
         <div class="mt-4 overflow-hidden rounded-xl border border-slate-200">
-          <a href="https://cozypick804.github.io/cozypick-date-privacy/" rel="noopener"
-            class="flex items-center justify-between gap-3 px-4 py-3.5 transition active:bg-slate-50">
-            <span class="flex min-w-0 items-center gap-2.5 text-base font-bold text-slate-900">
+          <a href="https://mega808-del.github.io/cozypick-privacy/" rel="noopener"
+            class="flex items-center justify-between gap-2 px-4 py-3.5 transition active:bg-slate-50">
+            <span class="flex min-w-0 items-center gap-2.5 whitespace-nowrap text-base font-bold text-slate-900">
               <i data-lucide="shield-check" class="w-[18px] h-[18px] shrink-0 text-emerald-600"></i>개인정보처리방침
             </span>
             <i data-lucide="chevron-right" class="w-[18px] h-[18px] shrink-0 text-slate-400"></i>
           </a>
           <a href="mailto:cozypick804@gmail.com"
-            class="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3.5 transition active:bg-slate-50">
-            <span class="flex min-w-0 items-center gap-2.5 text-base font-bold text-slate-900">
+            class="block border-t border-slate-200 px-4 py-3 transition active:bg-slate-50">
+            <span class="flex items-center gap-2 whitespace-nowrap text-base font-bold text-slate-900">
               <i data-lucide="mail" class="w-[18px] h-[18px] shrink-0 text-emerald-600"></i>문의
             </span>
-            <span class="truncate text-sm font-semibold text-slate-600">cozypick804@gmail.com</span>
+            <span class="mt-0.5 block break-all text-sm font-semibold text-slate-600">cozypick804@gmail.com</span>
           </a>
-          <div class="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3.5">
-            <span class="flex items-center gap-2.5 text-base font-bold text-slate-900">
+          <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3.5">
+            <span class="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold text-slate-900">
               <i data-lucide="smartphone" class="w-[18px] h-[18px] shrink-0 text-emerald-600"></i>앱 버전
             </span>
             <span id="app-version" class="text-base font-bold text-slate-700">v1.0.0</span>
           </div>
-          <div class="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3.5">
-            <span class="flex items-center gap-2.5 text-base font-bold text-slate-900">
+          <div class="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-3.5">
+            <span class="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold text-slate-900">
               <i data-lucide="sparkles" class="w-[18px] h-[18px] shrink-0 text-emerald-600"></i>만든 사람
             </span>
-            <span class="text-sm font-semibold text-slate-600">코지픽 (CozyPick)</span>
+            <span class="min-w-0 text-right text-[13px] font-semibold leading-tight text-slate-600 sm:text-sm">코지픽 (CozyPick)</span>
           </div>
         </div>
 
@@ -597,12 +612,27 @@ function statCard(iconName, tone, label, value, sub) {
     sky: 'from-sky-500 to-cyan-500',
     violet: 'from-violet-500 to-purple-500'
   };
-  return '<div class="rounded-2xl border border-slate-200/70 bg-white p-3.5 text-center shadow-sm">' +
+  return '<div class="stat-card rounded-2xl border border-slate-200/70 bg-white text-center shadow-sm">' +
     '<div class="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md ' + (tones[tone] || tones.emerald) + '">' + ICON(iconName, 'w-[17px] h-[17px]') + '</div>' +
-    '<div class="num-nowrap text-[22px] font-extrabold leading-tight text-slate-900 sm:text-2xl">' + value + '</div>' +
-    '<div class="mt-0.5 text-sm font-semibold text-slate-700">' + label + '</div>' +
-    (sub ? '<div class="mt-0.5 text-sm text-slate-600">' + sub + '</div>' : '') +
+    '<div class="stat-value font-extrabold text-slate-900">' + value + (sub ? '<span class="stat-unit">' + sub + '</span>' : '') + '</div>' +
+    '<div class="stat-label mt-0.5 font-semibold text-slate-700">' + label + '</div>' +
     '</div>';
+}
+/* 숫자 칸(미니 통계·전역일 통계) 글씨가 칸 밖으로 넘치면 들어갈 때까지 조금씩 줄인다.
+   기기마다 글꼴 폭이 달라도(안드로이드 웹뷰 등) 숫자가 테두리를 넘지 않게 하는 안전장치. */
+function fitStatValues() {
+  var nodes = document.querySelectorAll('.mini-stat-value, .stat-value');
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    n.style.fontSize = '';
+    if (!n.clientWidth) continue;
+    var size = parseFloat(window.getComputedStyle(n).fontSize) || 16;
+    var guard = 0;
+    while (n.scrollWidth > n.clientWidth && size > 9.5 && guard++ < 30) {
+      size -= 0.4;
+      n.style.fontSize = size + 'px';
+    }
+  }
 }
 function emptyHint(text) {
   return '<div class="mt-5 break-keep rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center text-base font-semibold text-slate-700">' + text + '</div>';
@@ -676,7 +706,7 @@ function holidayMap(year) {
   group('한글날', [new Date(year, 9, 9)], true);
   group('성탄절', [new Date(year, 11, 25)], true);
 
-  if (typeof Lunar !== 'undefined') {
+  if (year >= 1900 && year <= 2100 && typeof Lunar !== 'undefined') {
     try {
       var seollal = Lunar.fromYmd(year, 1, 1).getSolar();
       var s = new Date(seollal.getYear(), seollal.getMonth() - 1, seollal.getDay());
@@ -810,6 +840,7 @@ function isValidSolarYmd(y, m, d) {
 function solarToLunar(y, m, d) {
   if (typeof Solar === 'undefined' || typeof Lunar === 'undefined') throw new Error('lunar lib not loaded');
   if (!isValidSolarYmd(y, m, d)) throw new Error('invalid solar date');
+  if (y < 1900 || y > 2100) throw new Error('out of lunar range');
   var lunar = Solar.fromYmd(y, m, d).getLunar();
   var lm = lunar.getMonth(); // 윤달이면 음수
   return {
@@ -1025,9 +1056,17 @@ var BRANCHES = [
 /* ================================================================
  * 8. 탭 / 세그먼트 / 칩
  * ================================================================ */
-function switchTab(key) {
+var TAB_KEYS = ['age', 'solar', 'dday', 'mil', 'settings'];
+var SETTINGS_PUSHED = false;
+/* opts.history: 'push'(기본) | 'replace' | 'none'
+   탭을 옮길 때마다 브라우저 기록을 남겨, 안드로이드 뒤로 가기가 이전 화면으로 돌아가게 한다. */
+function switchTab(key, opts) {
+  opts = opts || {};
+  if (TAB_KEYS.indexOf(key) < 0) key = 'age';
+  var leaving = state.tab;
   /* 설정은 탭이 아니라 오른쪽 아래 버튼으로 여는 화면이라, 나가기 전 탭을 기억한다 */
-  if (key === 'settings' && state.tab !== 'settings') state.prevTab = state.tab;
+  if (key === 'settings' && leaving !== 'settings') state.prevTab = leaving;
+  var historyMode = opts.history || (leaving === 'settings' || key === leaving ? 'replace' : 'push');
   state.tab = key;
   closeDatepicker();
   var tabs = document.querySelectorAll('#top-tabs [data-tab]');
@@ -1048,7 +1087,16 @@ function switchTab(key) {
   setSettingsFab(key === 'settings');
   /* 탭을 바꾸면 화면 맨 위부터 보여 준다 */
   try { window.scrollTo(0, 0); } catch (e) {}
-  try { history.replaceState(null, '', '#' + key); } catch (e) {}
+  try {
+    if (historyMode === 'push') {
+      history.pushState({ tab: key }, '', '#' + key);
+      if (key === 'settings') SETTINGS_PUSHED = true;
+    } else if (historyMode === 'replace') {
+      history.replaceState({ tab: key }, '', '#' + key);
+      if (key === 'settings') SETTINGS_PUSHED = false;
+    }
+  } catch (e) {}
+  fitStatValues();
 }
 /* 오른쪽 아래 3D 버튼: 설정 열기 / 닫기 */
 function setSettingsFab(open) {
@@ -1062,11 +1110,17 @@ function setSettingsFab(open) {
   renderIcons();
 }
 function toggleSettings() {
-  if (state.tab === 'settings') switchTab(state.prevTab || 'age');
-  else switchTab('settings');
+  if (state.tab === 'settings') {
+    /* 설정을 기록에 push 해 두었으면 history.back()으로 닫아 뒤로 가기와 같은 길을 걷는다 */
+    if (SETTINGS_PUSHED) {
+      SETTINGS_PUSHED = false;
+      try { history.back(); return; } catch (e) {}
+    }
+    switchTab(state.prevTab || 'age', { history: 'replace' });
+  } else switchTab('settings');
 }
-var SEG_ACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-1 py-2.5 text-[15px] font-bold transition-all duration-200 active:scale-95 bg-white text-emerald-700 shadow-sm';
-var SEG_INACTIVE = 'flex items-center justify-center gap-1.5 rounded-lg px-1 py-2.5 text-[15px] font-bold transition-all duration-200 active:scale-95 text-slate-700 hover:bg-white/60 hover:text-slate-900';
+var SEG_ACTIVE = 'seg-label flex items-center justify-center gap-1.5 rounded-lg px-1 py-2.5 font-bold transition-all duration-200 active:scale-95 bg-white text-emerald-700 shadow-sm';
+var SEG_INACTIVE = 'seg-label flex items-center justify-center gap-1.5 rounded-lg px-1 py-2.5 font-bold transition-all duration-200 active:scale-95 text-slate-700 hover:bg-white/60 hover:text-slate-900';
 function updateSegmented(group, value) {
   var buttons = document.querySelectorAll('[data-seg="' + group + '"]');
   for (var i = 0; i < buttons.length; i++) {
@@ -1276,26 +1330,37 @@ function selectDpkDate(y, m, d) {
  * 10. 날짜 입력 (유연한 입력 + blur 정규화)
  * ================================================================ */
 var DATE_COMMITS = {};
+function normDateValue(inputId, v) {
+  if (isLunarField(inputId)) {
+    var l = parseLunarYmd(v);
+    return l ? l.y + '-' + pad2(l.m) + '-' + pad2(l.d) : '';
+  }
+  var d = parseFlexible(v);
+  return d ? toInputValue(d) : '';
+}
 function bindDateInput(inputId, commit) {
   DATE_COMMITS[inputId] = commit;
   var input = el(inputId);
   if (!input) return;
+  var lastNorm = '';
   input.addEventListener('input', function (e) {
     var cleaned = String(e.target.value).replace(/[^0-9\-.\/\s]/g, '');
     if (cleaned !== e.target.value) e.target.value = cleaned;
     toggleResetBtn(inputId, e.target.value !== '');
-    commit(e.target.value.trim());
+    var v = e.target.value.trim();
+    lastNorm = normDateValue(inputId, v);
+    commit(v);
   });
   input.addEventListener('blur', function () {
     var raw = input.value.trim();
     if (!raw) return;
-    if (isLunarField(inputId)) {
-      var l = parseLunarYmd(raw);
-      if (l) { input.value = l.y + '-' + pad2(l.m) + '-' + pad2(l.d); commit(input.value); }
-    } else {
-      var d = parseFlexible(raw);
-      if (d) { input.value = toInputValue(d); commit(input.value); }
-    }
+    var nv = normDateValue(inputId, raw);
+    if (!nv) return;   /* 아직 입력 중이거나 잘못된 값이면 건드리지 않는다 */
+    if (nv === raw) return;
+    input.value = nv;
+    /* 이미 같은 날짜로 결과가 계산돼 있으면 다시 그리지 않는다.
+       입력칸에서 바로 결과 버튼을 누를 때 blur 재렌더로 누름이 끊기는 것을 막는다. */
+    if (nv !== lastNorm) { lastNorm = nv; commit(nv); }
   });
 }
 function toggleResetBtn(inputId, show) {
@@ -1336,6 +1401,11 @@ function updateSolarResults() {
       renderIcons();
       return;
     }
+    if (d.getFullYear() < 1900 || d.getFullYear() > 2100) {
+      slot.innerHTML = errorCard('음력으로 바꿀 수 있는 기간은 1900년부터 2100년까지예요. 날짜를 다시 확인해 주세요.');
+      renderIcons();
+      return;
+    }
     var l = solarToLunar(d.getFullYear(), d.getMonth() + 1, d.getDate());
     var lunarText = '음력 ' + l.year + '년 ' + (l.isLeap ? '윤' : '') + l.month + '월 ' + l.day + '일';
     var copyText1 = lunarText + ' (' + fmtYmdKo(d) + ' ' + weekdayOf(d) + '요일' + (holidayName(d) ? ' · ' + holidayName(d) : '') + ')';
@@ -1346,7 +1416,7 @@ function updateSolarResults() {
     slot.innerHTML =
       '<div class="animate-fade-up mt-5 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-5">' +
         '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-amber-800">' + ICON('moon', 'w-4 h-4') + '음력 변환 결과' + (l.isLeap ? badge('amber', '윤달') : '') + holidayBadge(d) + '</div>' +
-        '<div class="mt-2 text-[28px] font-black leading-tight break-keep text-amber-900">' + lunarText + '</div>' +
+        '<div class="hero-date mt-2 font-black leading-tight break-keep text-amber-900">' + lunarText + '</div>' +
         '<div class="mt-2 break-keep text-base font-semibold text-amber-900/90">' + fmtYmdKo(d) + ' (' + weekdayOf(d) + ') · ' + dateMetaLine(d) + '</div>' +
         '<div class="mt-1 break-keep text-sm font-medium text-amber-800/80">입력한 양력 ' + toInputValue(d) + '을 음력 ' + l.month + '월 ' + l.day + '일로 바꾼 결과예요.</div>' +
         '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('sl-copy', '결과 복사', 'copy', 'primary') + btnAction('sl-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
@@ -1379,8 +1449,8 @@ function updateSolarResults() {
         '<div class="mb-1.5 text-sm font-bold text-emerald-900">매년 같은 음력 날짜의 양력 날짜</div>' +
         '<ul class="space-y-1 text-sm font-semibold text-slate-700">' +
         up.map(function (u) {
-          return '<li class="flex items-center justify-between gap-2"><span>' + u.lunarYear + '년 · ' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')</span>' +
-            '<span class="text-slate-600">' + ddayText(daysBetween(NOW, u.date)) + '</span></li>';
+          return '<li class="flex items-center justify-between gap-2"><span class="min-w-0">' + u.lunarYear + '년 · ' + (u.date.getMonth() + 1) + '월 ' + u.date.getDate() + '일 (' + weekdayOf(u.date) + ')</span>' +
+            '<span class="shrink-0 whitespace-nowrap text-slate-600">' + ddayText(daysBetween(NOW, u.date)) + '</span></li>';
         }).join('') +
         '</ul>' +
         (up.some(function (u) { return u.fallback; }) ? '<p class="mt-1.5 text-sm text-amber-700">윤달이 없는 해는 평달로 계산했어요.</p>' : '') +
@@ -1389,7 +1459,7 @@ function updateSolarResults() {
     slot.innerHTML =
       '<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
         '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-emerald-800">' + ICON('sun', 'w-4 h-4') + '양력 변환 결과' + (state.slLeap ? badge('amber', '윤달') : '') + holidayBadge(sd) + '</div>' +
-        '<div class="mt-2 text-[28px] font-black leading-tight break-keep text-emerald-900">' + solText + ' (' + weekdayOf(sd) + ')</div>' +
+        '<div class="hero-date mt-2 font-black leading-tight break-keep text-emerald-900">' + solText + ' (' + weekdayOf(sd) + ')</div>' +
         '<div class="mt-2 break-keep text-base font-semibold text-emerald-900/90">' + lab + ' · ' + dateMetaLine(sd) + '</div>' +
         upHtml +
         '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('sl-copy', '결과 복사', 'copy', 'primary') + btnAction('sl-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
@@ -1420,7 +1490,9 @@ function updateDdayResults() {
     var slot = el('dd-add-result');
     var base = parseFlexible(state.ddBase);
     if (!base) { slot.innerHTML = ''; return; }
-    var days = Number(state.ddDays) || 0;
+    var days = Number(state.ddDays);
+    if (!isFinite(days)) days = 0;
+    days = Math.max(-3650000, Math.min(3650000, Math.trunc(days)));
     var target = addDays(base, days);
     var fromToday = daysBetween(NOW, target);
     var text = fmtYmdKo(target) + ' (' + weekdayOf(target) + '요일)' + (holidayName(target) ? ' · ' + holidayName(target) : '');
@@ -1431,8 +1503,8 @@ function updateDdayResults() {
     slot.innerHTML =
       '<div class="animate-fade-up mt-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-5">' +
         '<div class="flex flex-wrap items-center gap-1.5 text-sm font-bold text-emerald-800"><span>' + fmtDot(base) + '</span>' + ICON('arrow-right', 'w-4 h-4') + '<span>' + (days >= 0 ? '+' : '') + days + '일</span>' + holidayBadge(target) + '</div>' +
-        '<div class="mt-1.5 text-[28px] font-black leading-tight num-nowrap text-emerald-900">' + fmtDot(target) + ' <span class="text-xl font-bold text-emerald-700">(' + weekdayOf(target) + ')</span></div>' +
-        '<div class="mt-2 flex flex-wrap items-center gap-1.5"><span class="text-sm font-semibold text-emerald-800">오늘 기준</span>' + ddayBadge(fromToday) + '<span class="text-sm font-semibold text-emerald-800">' + humanizeDir(fromToday) + '</span></div>' +
+        '<div class="hero-date mt-1.5 font-black leading-tight num-nowrap text-emerald-900">' + fmtDot(target) + ' <span class="text-xl font-bold text-emerald-700">(' + weekdayOf(target) + ')</span></div>' +
+        '<div class="mt-2 flex flex-wrap items-center gap-1.5"><span class="text-sm font-semibold text-emerald-800">오늘 기준</span>' + ddayBadge(fromToday) + '<span class="whitespace-nowrap text-sm font-semibold text-emerald-800">' + humanizeDir(fromToday) + '</span></div>' +
         '<div class="mt-4 flex flex-wrap gap-2">' + btnAction('dd-add-copy', '결과 복사', 'copy', 'primary') + btnAction('dd-add-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
       '</div>';
   } else {
@@ -1457,8 +1529,8 @@ function updateDdayResults() {
     };
     slot2.innerHTML =
       '<div class="animate-fade-up mt-5 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-6 text-center">' + hero +
-        '<div class="mt-3 text-base font-bold text-slate-900">' + fmtYmdKo(target2) + ' ' + weekdayOf(target2) + '요일 ' + holidayBadge(target2) + '</div>' +
-        '<div class="mt-1 text-sm font-medium text-slate-600">오늘 ' + fmtDot(NOW) + ' 기준 · ' + humanizeDir(diff) + '</div>' +
+        '<div class="mt-3 break-keep text-base font-bold text-slate-900">' + fmtYmdKo(target2) + ' ' + weekdayOf(target2) + '요일 ' + holidayBadge(target2) + '</div>' +
+        '<div class="mt-1 break-keep text-sm font-medium text-slate-600">오늘 ' + fmtDot(NOW) + ' 기준 · ' + humanizeDir(diff) + '</div>' +
         '<div class="mt-4 flex flex-wrap justify-center gap-2">' + btnAction('dd-copy', '결과 복사', 'copy', 'primary') + btnAction('dd-ics', '캘린더(.ics)', 'calendar-plus') + '</div>' +
       '</div>';
   }
@@ -1488,6 +1560,10 @@ function zodiacByKey(key) {
 function zodiacManAgeLabel(yearAge) {
   return yearAge <= 0 ? '만 0세' : '만 ' + (yearAge - 1) + '~' + yearAge + '세';
 }
+/* '만 나이' 라는 이름표가 이미 위에 있는 칸·표 안에서는 '만'을 빼고 짧게 쓴다 */
+function zodiacManAgeShort(yearAge) {
+  return yearAge <= 0 ? '0세' : (yearAge - 1) + '~' + yearAge + '세';
+}
 function updateZodiacButtons() {
   for (var i = 0; i < ZODIACS.length; i++) {
     var z = ZODIACS[i];
@@ -1500,9 +1576,9 @@ function updateZodiacButtons() {
   }
 }
 function miniStat(label, value) {
-  return '<div class="rounded-xl border border-slate-200 bg-white px-1.5 py-2 text-center">' +
-    '<div class="text-xs font-black text-slate-500">' + label + '</div>' +
-    '<div class="mt-0.5 num-nowrap text-lg font-black leading-tight text-slate-900">' + value + '</div>' +
+  return '<div class="mini-stat rounded-xl border border-slate-200 bg-white text-center">' +
+    '<div class="mini-stat-label font-black text-slate-500">' + label + '</div>' +
+    '<div class="mini-stat-value mt-0.5 font-black text-slate-900">' + value + '</div>' +
     '</div>';
 }
 function updateAgeView() {
@@ -1518,6 +1594,7 @@ function updateAgeView() {
   renderAgeResult(st, selected);
   renderZodiacTable(selected, st);
   renderIcons();
+  fitStatValues();
 }
 function renderAgeResult(st, zodiac) {
   var slot = el('age-result');
@@ -1554,7 +1631,7 @@ function renderAgeResult(st, zodiac) {
           '</div>' +
         '</div>' +
         '<div class="mt-3 grid grid-cols-3 gap-2">' +
-          miniStat('만 나이', zodiacManAgeLabel(yearAge)) +
+          miniStat('만 나이', zodiacManAgeShort(yearAge)) +
           miniStat('연 나이', yearAge + '세') +
           miniStat('세는 나이', (yearAge + 1) + '세') +
         '</div>' +
@@ -1573,6 +1650,11 @@ function renderAgeResult(st, zodiac) {
   var ageAtBirthday = getManAge(birth, nb);
   var nbHoliday = holidayName(nb);
   var feb29 = (birth.getMonth() === 1 && birth.getDate() === 29);
+  /* 2월 29일생: 평년에는 2월 28일이 생일이고, 만 나이는 3월 1일에 한 살 올라간다(민법) */
+  var feb29NonLeap = feb29 && nb.getMonth() === 1 && nb.getDate() === 28;
+  var ageLine = feb29NonLeap
+    ? ('그날 만 ' + ageAtBirthday + '세 · 3월 1일부터 만 ' + (ageAtBirthday + 1) + '세')
+    : ('그날 만 ' + ageAtBirthday + '세');
   var nbText = fmtYmdKo(nb) + ' (' + weekdayOf(nb) + '요일)';
   ACT['age-copy'] = function () {
     copyText('만 ' + manAge + '세 (' + fmtYmdKo(birth) + '생) · ' + zodiac.name + '띠 · 다음 생일 ' + nbText + ' ' + ddayText(toBirthday),
@@ -1604,9 +1686,9 @@ function renderAgeResult(st, zodiac) {
         '<div class="flex items-center justify-between gap-2">' +
           '<span class="text-sm font-black text-slate-700">다음 생일</span>' + ddayBadge(toBirthday) +
         '</div>' +
-        '<div class="mt-1 text-lg font-black text-slate-900">' + nbText + (nbHoliday ? ' ' + badge('rose', nbHoliday) : '') + '</div>' +
-        '<div class="mt-0.5 text-sm font-semibold text-slate-600">그날 만 ' + ageAtBirthday + '세 · ' + humanizeDir(toBirthday) + '</div>' +
-        (feb29 ? '<div class="mt-1 text-sm font-semibold text-amber-800">2월 29일생은 평년에 2월 말일로 계산했어요.</div>' : '') +
+        '<div class="mt-1 break-keep text-lg font-black text-slate-900">' + nbText + (nbHoliday ? ' ' + badge('rose', nbHoliday) : '') + '</div>' +
+        '<div class="mt-0.5 break-keep text-sm font-semibold text-slate-600">' + ageLine + ' · <span class="whitespace-nowrap">' + humanizeDir(toBirthday) + '</span></div>' +
+        (feb29 ? '<div class="mt-1 break-keep text-sm font-semibold text-amber-800">2월 29일생은 평년에 2월 28일을 생일로 보고, 만 나이는 3월 1일에 한 살 올라가요.</div>' : '') +
         '<div class="mt-2.5 flex flex-wrap gap-2">' + btnAction('age-copy', '복사', 'copy', 'primary') + btnAction('age-ics', '생일 .ics', 'calendar-plus') + '</div>' +
       '</div>' +
     '</div>';
@@ -1640,14 +1722,17 @@ function renderZodiacTable(zodiac, st) {
 /* ================================================================
  * 15. 탭 5: 전역일
  * ================================================================ */
+function branchBtnClass(b) {
+  return 'flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-3 text-center transition-all duration-200 active:scale-95 ' +
+    (b.key === 'public' ? 'col-span-2 sm:col-span-1 ' : '') + (state.milBranch === b.key ? b.active : b.idle);
+}
 function updateBranchButtons() {
   for (var i = 0; i < BRANCHES.length; i++) {
     var b = BRANCHES[i];
     var btn = el('mil-btn-' + b.key);
     if (!btn) continue;
-    var active = state.milBranch === b.key;
-    btn.className = 'flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + (active ? b.active : b.idle);
-    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.className = branchBtnClass(b);
+    btn.setAttribute('aria-pressed', state.milBranch === b.key ? 'true' : 'false');
   }
 }
 function serviceEnd(enlist, months) {
@@ -1688,7 +1773,7 @@ function updateMilitaryResults() {
           (status === 'before' ? badge('sky', '복무 시작 전') : status === 'today' ? badge('rose', '오늘 '+term+' 예정') : badge('emerald', '복무 중')) +
         '</div>' +
         '<div class="mt-1 flex flex-wrap items-baseline gap-x-2">' +
-          '<span class="text-[28px] font-black leading-tight num-nowrap text-slate-900">' + fmtDot(discharge) + '</span>' +
+          '<span class="hero-date font-black leading-tight num-nowrap text-slate-900">' + fmtDot(discharge) + '</span>' +
           '<span class="text-base font-semibold text-slate-700">(' + weekdayOf(discharge) + ')</span>' +
         '</div>' +
         '<div class="mt-2 flex flex-wrap items-center gap-1.5">' +
@@ -1716,12 +1801,13 @@ function updateMilitaryResults() {
       '<div class="grid grid-cols-3 gap-2.5">' +
         statCard('calendar', 'sky', '총 복무일', total.toLocaleString('ko-KR'), '일') +
         statCard('timer', 'emerald', servedLabel, servedValue.toLocaleString('ko-KR'), '일') +
-        statCard('clock', afterDays > 0 ? 'rose' : 'amber', afterDays > 0 ? term+' 예정일 후' : '남은 일수', Math.abs(status === 'before' ? daysBetween(NOW, discharge) : remaining).toLocaleString('ko-KR'), '일') +
+        statCard('clock', afterDays > 0 ? 'rose' : 'amber', afterDays > 0 ? term + ' 후' : '남은 일수', Math.abs(status === 'before' ? daysBetween(NOW, discharge) : remaining).toLocaleString('ko-KR'), '일') +
       '</div>' +
       '<div class="flex flex-wrap gap-2">' + btnAction('mil-copy', '결과 복사', 'copy', 'primary') + btnAction('mil-ics', term+'일 .ics', 'calendar-plus') + '</div>' +
       (clamped ? '<p class="text-sm leading-relaxed text-amber-800">만료 월에 같은 날짜가 없어 그 달의 마지막 날로 계산했습니다.</p>' : '') +
     '</div>';
   renderIcons();
+  fitStatValues();
 }
 
 /* ================================================================
@@ -1814,8 +1900,8 @@ function renderAnnivs() {
   updateSettingsCard();
   if (!ANNIVS.length) {
     list.innerHTML = '<div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-center">' +
-      '<p class="text-base font-semibold text-slate-800">아직 저장한 기념일이 없어요</p>' +
-      '<p class="mt-1 text-sm text-slate-600">생일·결혼기념일을 저장하면 D-Day와 음력 생일 환산을 보여드려요.</p></div>';
+      '<p class="break-keep text-base font-semibold text-slate-800">아직 저장한 기념일이 없어요</p>' +
+      '<p class="mt-1 break-keep text-sm text-slate-600">생일·결혼기념일을 저장하면 D-Day와 음력 생일 환산을 보여드려요.</p></div>';
     renderIcons();
     return;
   }
@@ -1846,7 +1932,7 @@ function renderAnnivs() {
         yearsHtml = '<details class="mt-3"><summary class="cursor-pointer text-sm font-bold text-slate-700">앞으로 5년 양력 날짜 보기</summary>' +
           '<ul class="mt-2 space-y-1 text-sm font-semibold text-slate-700">' +
           up.map(function (u) {
-            return '<li>' + u.lunarYear + '년 · ' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')' + (u.fallback ? ' · 윤달 없어 평달' : '') + '</li>';
+            return '<li>' + fmtYmdKo(u.date) + ' (' + weekdayOf(u.date) + ')' + (u.fallback ? ' · 윤달 없어 평달' : '') + '</li>';
           }).join('') + '</ul></details>';
       }
     }
@@ -1857,15 +1943,13 @@ function renderAnnivs() {
     ACT['ani-' + id + '-edit'] = function () { startEditAnniv(id); };
     ACT['ani-' + id + '-del'] = function () { deleteAnniv(id); };
     return '<div class="mt-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">' +
-      '<div class="flex items-start justify-between gap-3">' +
-        '<div class="min-w-0">' +
-          '<div class="flex flex-wrap items-center gap-1.5"><span class="text-lg font-extrabold text-slate-900">' + esc(item.title) + '</span>' + tags.join('') + '</div>' +
-          '<div class="mt-1.5 break-keep text-base font-bold text-slate-900">' + nextText + (holiday ? ' ' + badge('rose', esc(holiday)) : '') + '</div>' +
-          '<div class="mt-0.5 text-sm font-medium text-slate-600">' + anniDateLabel(item) + (lunarInfo && item.calendar === 'solar' ? ' · ' + lunarInfo : '') + '</div>' +
-        '</div>' +
-        '<div class="shrink-0 text-right">' + (next ? ddayBadge(r.diff) : '') +
-          (next ? '<div class="mt-1 text-sm font-semibold text-slate-600">' + humanizeDir(r.diff) + '</div>' : '') + '</div>' +
+      '<div class="flex items-start justify-between gap-2">' +
+        '<div class="flex min-w-0 flex-wrap items-center gap-1.5"><span class="text-lg font-extrabold text-slate-900">' + esc(item.title) + '</span>' + tags.join('') + '</div>' +
+        (next ? '<div class="shrink-0">' + ddayBadge(r.diff) + '</div>' : '') +
       '</div>' +
+      '<div class="mt-1.5 break-keep text-base font-bold text-slate-900">' + nextText + (holiday ? ' ' + badge('rose', esc(holiday)) : '') + '</div>' +
+      '<div class="mt-0.5 break-keep text-sm font-medium text-slate-600">' + anniDateLabel(item) + (lunarInfo && item.calendar === 'solar' ? ' · ' + lunarInfo : '') + '</div>' +
+      (next ? '<div class="mt-1 text-sm font-semibold text-slate-600">' + humanizeDir(r.diff) + '</div>' : '') +
       yearsHtml +
       '<div class="mt-3 flex flex-wrap gap-2">' +
         btnAction('ani-' + id + '-ics', '.ics', 'calendar-plus') +
@@ -2069,10 +2153,10 @@ function buildZodiacGrid() {
 }
 function buildBranchGrid() {
   el('mil-grid').innerHTML = BRANCHES.map(function (b) {
-    return '<button type="button" id="mil-btn-' + b.key + '" data-bkey="' + b.key + '" aria-pressed="false" class="flex flex-col items-center gap-1 rounded-xl border px-2 py-3 transition-all duration-200 active:scale-95 ' + b.idle + '">' +
-      ICON(b.icon, 'w-5 h-5') +
-      '<span class="text-base font-extrabold leading-none">' + b.name + '</span>' +
-      '<span class="text-sm font-semibold opacity-80">' + b.desc + '</span></button>';
+    return '<button type="button" id="mil-btn-' + b.key + '" data-bkey="' + b.key + '" aria-pressed="false" class="' + branchBtnClass(b) + '">' +
+      ICON(b.icon, 'w-5 h-5 shrink-0') +
+      '<span class="whitespace-nowrap text-base font-extrabold leading-tight">' + b.name + '</span>' +
+      '<span class="text-sm font-semibold leading-tight opacity-80">' + b.desc + '</span></button>';
   }).join('');
 }
 function bindEvents() {
@@ -2212,7 +2296,7 @@ function bindEvents() {
     if (e.key === 'Escape' && DPK) closeDatepicker();
   });
   window.addEventListener('scroll', function () { if (DPK) positionDpk(); }, true);
-  window.addEventListener('resize', function () { if (DPK) positionDpk(); });
+  window.addEventListener('resize', function () { if (DPK) positionDpk(); fitStatValues(); });
   window.addEventListener('focus', refreshNow);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshNow(); });
 }
@@ -2234,14 +2318,21 @@ function init() {
   if (hash === 'anni') {              /* 예전 기념일 링크 */
     state.ddMode = 'anni';
     updateDdayResults();
-    switchTab('dday');
+    switchTab('dday', { history: 'replace' });
   } else if (hash === 'mil' || hash === 'solar' || hash === 'dday' || hash === 'age' || hash === 'settings') {
-    switchTab(hash);
+    switchTab(hash, { history: 'replace' });
   } else {
-    switchTab('age');
+    switchTab('age', { history: 'replace' });
   }
   renderIcons();
 }
+/* 브라우저·안드로이드 뒤로 가기: 기록에 남아 있는 이전 탭(또는 설정 닫기)으로 돌아간다 */
+if (window.addEventListener) window.addEventListener('popstate', function () {
+  var key = (location.hash || '').replace('#', '');
+  if (TAB_KEYS.indexOf(key) < 0) key = 'age';
+  SETTINGS_PUSHED = false;
+  switchTab(key, { history: 'none' });
+});
 document.addEventListener('DOMContentLoaded', init);
 
 /* 테스트/디버그용 계산 함수 노출 */

@@ -1,6 +1,6 @@
 /* 날짜 계산기 전용 오프라인 캐시. 같은 도메인의 다른 앱 캐시를 정리하지 않는다. */
 'use strict';
-var CACHE_NAME = 'date-calc-v6';
+var CACHE_NAME = 'date-calc-v7';
 var ROOT = new URL('./', self.location.href);
 var CORE = [
   './', './index.html', './manifest.json', './icon.svg', './icon-192.png',
